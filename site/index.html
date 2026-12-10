@@ -182,6 +182,21 @@ body.brief .head{opacity:.35}
 #satTiles{position:absolute;inset:0;filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(4.5) brightness(1.05) contrast(1.2)}
 #satTiles.aer{filter:grayscale(.55) sepia(.35) hue-rotate(65deg) saturate(1.5) brightness(1.05) contrast(1.12)}
 #satCredit{position:absolute;right:22px;top:22px;z-index:2;max-width:calc(100% - 44px);font:12px/1.3 "VT323",monospace;color:#d6ffe1;background:rgba(0,0,0,.55);padding:2px 6px;text-align:right;pointer-events:auto}#satCredit a{color:inherit}
+#photo{position:absolute;z-index:2;margin:0;left:28px;top:72px;width:min(36vw,560px);opacity:0;border:1px solid rgba(160,255,190,.55);background:rgba(1,12,6,.82);box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 24px rgba(57,255,122,.18);pointer-events:auto}
+#photo.on{opacity:1}
+#photo .hd{display:flex;justify-content:space-between;gap:12px;padding:4px 10px;font:17px/1.2 "VT323",monospace;color:#04150b;background:#8dffb0}
+#photo .hd span{font-family:"DotGothic16",monospace;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#photo .im{position:relative;overflow:hidden;aspect-ratio:3/2;background:#062214}
+#photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.18) brightness(1.06);opacity:0;transition:opacity .2s}
+#photo.on img{opacity:1;animation:phReveal 1.2s steps(14) both}
+#photo .im::before{content:"";position:absolute;inset:0;z-index:1;background:#59ff92;mix-blend-mode:multiply}
+#photo .im::after{content:"";position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,16,6,.6));pointer-events:none}
+#photo .im i{position:absolute;left:0;right:0;height:3px;z-index:3;background:rgba(214,255,225,.9);box-shadow:0 0 12px #9dffbb;top:0;opacity:0}
+#photo.on .im i{animation:phScan 1.2s steps(14) both}
+@keyframes phReveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes phScan{0%{top:0;opacity:1}99%{top:100%;opacity:1}100%{opacity:0}}
+#photo .cr{display:block;padding:3px 8px 4px;font:11px/1.3 "VT323",monospace;color:#a8d9b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#photo .cr a{color:inherit}
 #satTiles img{position:absolute;max-width:none;image-rendering:pixelated}
 #satCv{position:absolute;inset:0;width:100%;height:100%}
 #tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(214,160,60,.88);color:#1a1205;font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid #ffd58a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
@@ -199,15 +214,16 @@ body.satv #recon{display:none}
 #osd.on{display:block}
 #sub{position:fixed;z-index:3;left:50%;bottom:clamp(110px,15vh,160px);transform:translateX(-50%);width:min(920px,calc(100% - 32px));text-align:center;pointer-events:none;font:clamp(17px,1.55vw,22px)/1.55 "DotGothic16",monospace;color:#eafff0;text-shadow:0 0 4px #000,0 0 10px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
 #sub.on{opacity:1}
+@media(min-width:901px){#sub{width:min(860px,calc(100% - 760px))}}
 #readout{position:fixed;z-index:3;display:none;pointer-events:none;white-space:pre;font:18px/1.3 "VT323",monospace;color:var(--hi);background:rgba(1,12,6,.72);border:1px solid var(--line);padding:8px 12px}
 #readout.on{display:block}
 #boot{position:fixed;inset:0;z-index:8;display:none;background:radial-gradient(ellipse at 40% 35%,#08301a,#010805 70%)}
 #boot.on{display:block}
 #boot pre{position:absolute;left:8%;top:12%;margin:0;font:clamp(20px,2.4vw,30px)/1.45 "VT323",monospace;color:var(--ph);text-shadow:0 0 8px rgba(57,255,122,.7)}
 #boot p{position:absolute;right:6%;bottom:6%;margin:0;font:16px "VT323",monospace;color:var(--dim)}
-@media(max-width:600px){body.satv #sub{bottom:168px}#satCredit{top:auto;bottom:96px;left:22px;right:22px;text-align:left;font-size:11px}#sub{bottom:118px}#tag{font-size:15px;min-width:0;max-width:calc(100vw - 40px);white-space:pre-wrap}}
+@media(max-width:600px){body.satv .foot{opacity:0;pointer-events:none}#satCredit{top:auto!important;bottom:6px!important}body.satv:has(#photo.on) #tag{display:none}#photo{left:auto;right:12px;width:50vw;top:auto;bottom:calc(122px + 4.8em)}#photo .hd{font-size:14px;padding:3px 6px}#photo .hd span{font-size:11px}#photo .cr{font-size:9px}body.satv #sub{bottom:118px}#satCredit{top:auto;bottom:96px;left:22px;right:22px;text-align:left;font-size:11px}#sub{bottom:118px}#tag{font-size:15px;min-width:0;max-width:calc(100vw - 40px);white-space:pre-wrap}}
 </style>
-<div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
+<div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><figure id="photo"><figcaption class="hd"><span></span><b>RECON IMG</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
 <div id="crt"></div>
 <div id="bars" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
@@ -929,6 +945,7 @@ if(FEED==='parks'){
   loadNews();setInterval(loadNews,5*60e3);
 }else{
   loadTrends();setInterval(loadTrends,5*60e3);
+  setTimeout(()=>{PHOTO.load();setInterval(PHOTO.load,30*60e3)},0);
 }
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
@@ -997,6 +1014,29 @@ const AC=(()=>{
 })();
 
 /* 衛星地図（PORT 2 * SATCAM）：夜間衛星画像のタイル＋国境線＋対象国の強調 */
+/* 地点のイメージ写真（Wikipediaの代表画像、出典つき）。SATCAM画面の左上に加工して出す */
+const PHOTO=(()=>{
+  const fig=$('photo'),img=fig.querySelector('img'),hd=fig.querySelector('.hd span'),cr=fig.querySelector('.cr');
+  let db={},timer=0,seq=0;
+  async function load(){try{const r=await fetch('placeimg.json?'+Math.floor(Date.now()/18e5),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&typeof j.img==='object')db=j.img}}catch(e){}}
+  function find(s){
+    const w=s.w,c=s.c,keys=[];
+    if((c.news||c.park)&&w.p&&w.p.t)keys.push(`w:${w.p.l}:${w.p.t}`);
+    if(!c.news&&!c.park&&B.place)keys.push('g:'+B.place.name);
+    for(const k of keys){const v=db[k];if(v&&typeof v.u==='string'&&v.u.startsWith('https://upload.wikimedia.org/'))return v}
+    return null;
+  }
+  function show(s,label){
+    hide();const v=find(s);if(!v)return;const my=++seq;
+    hd.textContent=label;
+    cr.innerHTML=`写真: ${esc(v.a||'')} / ${esc(v.l||'')} / <a href="${esc(okUrl(v.f)?v.f:'https://commons.wikimedia.org/')}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    img.onload=()=>{if(my!==seq)return;timer=setTimeout(()=>{if(my===seq){fig.classList.add('on');SND.fx.scan()}},reduce?0:1300)};
+    img.onerror=()=>{};
+    img.src=v.u;
+  }
+  function hide(){seq++;clearTimeout(timer);fig.classList.remove('on')}
+  return{load,show,hide};
+})();
 const SAT=(()=>{
   const el=$('sat'),tilesEl=$('satTiles'),cv=$('satCv'),cx=cv.getContext('2d'),tag=$('tag');
   let geo=null,loading=null,cur=null,t0=0,tagLines=[],projS=null,pathS=null,ok=0;
@@ -1014,13 +1054,14 @@ const SAT=(()=>{
     const dpr2=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr2);cv.height=Math.round(H*dpr2);cv.dataset.dpr=dpr2;
     cur.aer=true;cur.err=0;cur.loaded=0;
     tiles(s,true);
+    PHOTO.show(s,place);
     el.classList.add('on');document.body.classList.add('satv');
     tag.classList.remove('on');tag.firstChild.textContent='';
   }
   const AER='https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
   function tiles(s,aer){
     const z=aer?(W>1200?14:13):8,sc=aer?(W>1200?1.15:1):(W>1200?1.3:W>700?1.1:1),n=2**z,k=256*n*sc/(2*Math.PI);
-    const ox=W<600?0:W>900?-W*.13:-W*.06,oy=W<600?H*.17:0;
+    const ox=W<600?-W*.2:W>900?0:-W*.06,oy=W<600?H*.2:H*.04;
     const cxT=W/2+ox,cyT=H/2+oy;cur.aer=aer;cur.mpp=40075016*Math.cos(s.p[1]*DEG)/(256*n*sc);cur.base=null;
     projS=d3.geoMercator().scale(k).center(s.p).translate([cxT,cyT]);pathS=d3.geoPath(projS,cx);
     const lat=Math.max(-85,Math.min(85,s.p[1]))*DEG;
@@ -1061,13 +1102,13 @@ const SAT=(()=>{
       g.fillStyle=cur.aer?'rgba(220,255,230,.42)':'rgba(170,255,200,.22)';g.fillText(name,Math.max(W*.3,Math.min(W*.7,tx)),Math.max(fs,ty-H*.22));
     }
     if(cur.aer&&cur.mpp){/* 縮尺バー */
-      const cand=[100,200,500,1000,2000,5000],m=cand.find(v=>v/cur.mpp>W*.08)||5000,px=m/cur.mpp,x=34,y=W<600?H*.5:84;
+      const cand=[100,200,500,1000,2000,5000],m=cand.find(v=>v/cur.mpp>W*.08)||5000,px=m/cur.mpp,x=W<600?24:Math.round(W*.36),y=W<600?H*.5:H-34;
       g.strokeStyle='#d6ffe1';g.lineWidth=2;g.beginPath();g.moveTo(x,y-6);g.lineTo(x,y);g.lineTo(x+px,y);g.lineTo(x+px,y-6);g.stroke();
       g.font='16px "VT323",monospace';g.textAlign='left';g.textBaseline='bottom';g.fillStyle='#d6ffe1';g.fillText(m>=1000?m/1000+' km':m+' m',x+4,y-6);
     }
     cur.base=c;cur.baseGeo=!!geo;
   }
-  function hide(){el.classList.remove('on');document.body.classList.remove('satv');tag.classList.remove('on');cur=null}
+  function hide(){el.classList.remove('on');document.body.classList.remove('satv');tag.classList.remove('on');cur=null;PHOTO.hide()}
   function draw(t){
     if(!cur)return;
     const d=+cv.dataset.dpr||1,e=(t-t0)/1000;

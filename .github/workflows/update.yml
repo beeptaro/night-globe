@@ -52,6 +52,13 @@ jobs:
           curl -fsSL --max-time 20 "$url" -o prev_parks.json || echo '{}' > prev_parks.json
           python scripts/fetch_parks.py --out site/parks.json --previous prev_parks.json
 
+      - name: 地点のイメージ写真を集める（Wikipedia代表画像）
+        continue-on-error: true
+        run: |
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/placeimg.json"
+          curl -fsSL --max-time 20 "$url" -o prev_img.json || echo '{}' > prev_img.json
+          python scripts/fetch_placeimg.py --out site/placeimg.json --previous prev_img.json
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
