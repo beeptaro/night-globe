@@ -23,7 +23,7 @@ from pathlib import Path
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 RETRY_MISS = 7 * 86400
-VER = 5
+VER = 6
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
@@ -61,14 +61,28 @@ def pages_for(lang, titles):
     out = {}
     for i in range(0, len(titles), 50):
         chunk = titles[i:i + 50]
-        try:
-            d = api(lang, action="query", titles="|".join(chunk), redirects="1",
+        base = dict(action="query", titles="|".join(chunk), redirects="1",
                     prop="pageimages|coordinates|pageprops", ppprop="disambiguation",
-                    piprop="thumbnail|name", pithumbsize="960", pilicense="free", pilimit="50", colimit="50")
+                    piprop="thumbnail|name", pithumbsize="960", pilicense="free", pilimit="50", colimit="max")
+        q, merged, cont = {}, {}, {}
+        try:
+            for _ in range(8):                       # 続き（continue）があれば最後まで取ってまとめる
+                d = api(lang, **base, **cont)
+                qq = d.get("query") or {}
+                for k in ("normalized", "redirects"):
+                    q.setdefault(k, []).extend(qq.get(k) or [])
+                for p in qq.get("pages") or []:
+                    m = merged.setdefault(p.get("title"), {})
+                    for kk, vv in p.items():
+                        if vv not in (None, [], {}) or kk not in m:
+                            m[kk] = vv
+                if "continue" not in d:
+                    break
+                cont = d["continue"]
         except Exception as e:  # noqa: BLE001
             print(f"[img] {lang} query: {e}", file=sys.stderr)
             continue
-        q = d.get("query") or {}
+        q["pages"] = list(merged.values())
         alias = {}
         for k in ("normalized", "redirects"):
             for r in q.get(k) or []:
