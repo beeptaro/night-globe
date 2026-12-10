@@ -3,122 +3,122 @@
 
 - 画像は Wikipedia 記事の代表画像（PageImages, 自由ライセンスのみ）。旗・地図・紋章・ロゴは除外。
 - 表示に必要な出典（作者・ライセンス・ファイルページ）も一緒に保存する。
+- API は50件ずつまとめて引く（1回の実行で十数リクエスト程度）。
 - 一度調べた結果は前回の placeimg.json から引き継ぐ（見つからなかったものは7日後に再挑戦）。
 
 キー:
-  "g:<地名>"      … index.html の GAZ（検索ワード版の代表地点）。日本語版の記事名として引く
+  "g:<地名>"          … index.html の GAZ（検索ワード版の代表地点）
   "w:<lang>:<記事名>" … ニュース版・テーマパーク版のプロフィール記事
 """
 import argparse
 import html
 import json
+import math
 import re
 import sys
 import time
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-WHY = []
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
-BUDGET = 90
-DEADLINE = 90
 RETRY_MISS = 7 * 86400
+VER = 5
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
 def http_json(url):
-    for i in range(3):
+    for i in range(4):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=20) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
-        except Exception:  # noqa: BLE001
-            if i == 2:
+        except Exception as e:  # noqa: BLE001
+            if i == 3:
                 raise
-            time.sleep(1.5 * (i + 1))
+            time.sleep(3 * (i + 1) if "429" in str(e) else 1.5)
+
+
+def api(lang, **params):
+    params.update(format="json", formatversion="2")
+    time.sleep(0.3)
+    return http_json(f"https://{lang}.wikipedia.org/w/api.php?" + urllib.parse.urlencode(params))
 
 
 def strip(h, n=80):
     t = re.sub(r"<[^>]+>", "", html.unescape(h or ""))
-    t = re.sub(r"\s+", " ", t).strip()
-    return t[:n]
+    return re.sub(r"\s+", " ", t).strip()[:n]
 
 
 def dist_km(a, b):
-    import math
     (lo1, la1), (lo2, la2) = a, b
     x = math.radians(lo2 - lo1) * math.cos(math.radians((la1 + la2) / 2))
-    y = math.radians(la2 - la1)
-    return 6371 * math.hypot(x, y)
+    return 6371 * math.hypot(x, math.radians(la2 - la1))
 
 
-def page_image(lang, title, near=None):
-    q = urllib.parse.urlencode({
-        "action": "query", "format": "json", "formatversion": "2", "titles": title, "redirects": "1",
-        "prop": "pageimages|langlinks|coordinates|pageprops", "ppprop": "disambiguation", "piprop": "thumbnail|name", "pithumbsize": "960",
-        "pilicense": "free", "lllang": "en",
-    })
-    d = http_json(f"https://{lang}.wikipedia.org/w/api.php?{q}")
-    pages = (d.get("query") or {}).get("pages") or []
-    if not pages or pages[0].get("missing"):
-        WHY.append(f"{lang}:{title} 記事なし")
-        return None, None
-    p = pages[0]
-    en = ((p.get("langlinks") or [{}])[0]).get("title")
-    if "disambiguation" in (p.get("pageprops") or {}):
-        WHY.append(f"{lang}:{title} 曖昧さ回避")
-        return None, en
-    if near:
-        co = (p.get("coordinates") or [None])[0]
-        if (co or lang == "en") and (not co or dist_km(near, (co["lon"], co["lat"])) > 60):
-            WHY.append(f"{lang}:{title} 座標不一致 {co and (co['lon'], co['lat'])}")
-            return None, en
-    name, th = p.get("pageimage"), p.get("thumbnail")
-    if not name or not th or BAD.search(name):
-        WHY.append(f"{lang}:{title} 画像={name} th={bool(th)}")
-        return None, en
-    return (name, th), en
+def pages_for(lang, titles):
+    """{元のタイトル: page}（リダイレクト・正規化をたどる）"""
+    out = {}
+    for i in range(0, len(titles), 50):
+        chunk = titles[i:i + 50]
+        try:
+            d = api(lang, action="query", titles="|".join(chunk), redirects="1",
+                    prop="pageimages|coordinates|pageprops", ppprop="disambiguation",
+                    piprop="thumbnail|name", pithumbsize="960", pilicense="free", pilimit="50", colimit="50")
+        except Exception as e:  # noqa: BLE001
+            print(f"[img] {lang} query: {e}", file=sys.stderr)
+            continue
+        q = d.get("query") or {}
+        alias = {}
+        for k in ("normalized", "redirects"):
+            for r in q.get(k) or []:
+                alias[r["from"]] = r["to"]
+        bytitle = {p.get("title"): p for p in q.get("pages") or []}
+        for t in chunk:
+            x = t
+            for _ in range(3):
+                x = alias.get(x, x)
+            if x in bytitle:
+                out[t] = bytitle[x]
+    return out
 
 
-def file_info(lang, name):
-    q = urllib.parse.urlencode({
-        "action": "query", "format": "json", "formatversion": "2", "titles": "File:" + name,
-        "prop": "imageinfo", "iiprop": "extmetadata|url",
-    })
-    d = http_json(f"https://{lang}.wikipedia.org/w/api.php?{q}")
-    pages = (d.get("query") or {}).get("pages") or []
-    ii = (pages[0].get("imageinfo") or [{}])[0] if pages else {}
-    md = ii.get("extmetadata") or {}
-    g = lambda k: (md.get(k) or {}).get("value", "")  # noqa: E731
-    lic = strip(g("LicenseShortName"), 40)
-    if not lic or re.search(r"fair use|non-free", lic, re.I):
-        WHY.append(f"{name} ライセンス={lic!r} keys={list(md)[:6]}")
+def pick(page, near):
+    """使える代表画像なら (ファイル名, thumbnail) を返す"""
+    if not page or page.get("missing") or "disambiguation" in (page.get("pageprops") or {}):
         return None
-    return {"a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
+    if near:
+        co = (page.get("coordinates") or [None])[0]
+        if co and dist_km(near, (co["lon"], co["lat"])) > 60:
+            return None
+    name, th = page.get("pageimage"), page.get("thumbnail")
+    if not name or not th or BAD.search(name) or not str(th.get("source", "")).startswith("https://upload.wikimedia.org/"):
+        return None
+    return name, th
 
 
-def lookup(lang, title, near=None, alts=()):
-    hit, en = page_image(lang, title, near)
-    if not hit and lang != "en" and en:
-        lang, title = "en", en
-        hit, _ = page_image(lang, title, near)
-    for alt in alts:                      # 地名の英語表記（Tokyo, Osaka …）で英語版を直接引く
-        if hit:
-            break
-        lang, title = "en", alt
-        hit, _ = page_image(lang, title, near)
-    if not hit:
-        return False
-    name, th = hit
-    meta = file_info(lang, name)
-    if not meta:
-        return False
-    u = th.get("source", "")
-    if not u.startswith("https://upload.wikimedia.org/"):
-        return False
-    return {"u": u, "w": th.get("width"), "h": th.get("height"), **meta}
+def file_meta(lang, names):
+    out = {}
+    names = list(dict.fromkeys(names))
+    for i in range(0, len(names), 50):
+        chunk = names[i:i + 50]
+        try:
+            d = api(lang, action="query", titles="|".join("File:" + n for n in chunk), prop="imageinfo", iiprop="extmetadata|url")
+        except Exception as e:  # noqa: BLE001
+            print(f"[img] {lang} imageinfo: {e}", file=sys.stderr)
+            continue
+        q = d.get("query") or {}
+        norm = {r["to"]: r["from"] for r in q.get("normalized") or []}
+        for p in q.get("pages") or []:
+            ii = (p.get("imageinfo") or [{}])[0]
+            md = ii.get("extmetadata") or {}
+            g = lambda k: (md.get(k) or {}).get("value", "")  # noqa: E731
+            lic = strip(g("LicenseShortName"), 40)
+            if not lic or re.search(r"fair use|non-free", lic, re.I):
+                continue
+            t = norm.get(p.get("title"), p.get("title", ""))
+            out[t.split(":", 1)[-1].replace(" ", "_")] = {"a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
+    return out
 
 
 def gaz_names(index_html):
@@ -153,9 +153,9 @@ def main():
         except Exception:  # noqa: BLE001
             prev = {}
 
-    want = {}  # key -> (lang, title)
+    want = {}  # key -> ([(lang, title)...], near)
     for n, ll, alts in gaz_names(a.index):
-        want[f"g:{n}"] = ("ja", n, ll, alts)
+        want[f"g:{n}"] = ([("en", t) for t in alts] + [("ja", n)], ll)
     for path, key in ((a.news, "stories"), (a.parks, "parks")):
         try:
             d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -164,40 +164,51 @@ def main():
         for x in d.get(key, []) if isinstance(d, dict) else []:
             p = x.get("p") if isinstance(x, dict) else None
             if isinstance(p, dict) and p.get("t") and p.get("l"):
-                want[f"w:{p['l']}:{p['t']}"] = (p["l"], p["t"], None, ())
+                want[f"w:{p['l']}:{p['t']}"] = ([(p["l"], p["t"])], None)
 
     now = time.time()
-    out, todo = {}, []
-    for k, lt in want.items():
-        v = prev.get(k)
-        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 4 and now - v.get("_t", 0) < RETRY_MISS)):
-            out[k] = v
+    out, todo = {}, {}
+    for k, v in want.items():
+        old = prev.get(k)
+        if isinstance(old, dict) and (old.get("u") or (old.get("v") == VER and now - old.get("_t", 0) < RETRY_MISS)):
+            out[k] = old
         else:
-            todo.append((k, lt))
-    todo = todo[:BUDGET]
-    start = time.time()
+            todo[k] = v
 
-    def job(item):
-        k, (lang, title, near, alts) = item
-        if time.time() - start > DEADLINE:
-            return
-        time.sleep(0.5)
-        try:
-            r = lookup(lang, title, near, alts)
-            out[k] = r if r else {"_t": int(now), "v": 4}
-        except Exception as e:  # noqa: BLE001
-            print(f"[img] {k}: {e}", file=sys.stderr)
+    # 候補を順番に試す（各段で言語ごとに50件ずつまとめて照会）
+    chosen = {}  # key -> (lang, name, thumb)
+    depth = max((len(c) for c, _ in todo.values()), default=0)
+    for step in range(depth):
+        bylang = {}
+        for k, (cands, _) in todo.items():
+            if k not in chosen and step < len(cands):
+                lang, t = cands[step]
+                bylang.setdefault(lang, []).append((k, t))
+        for lang, items in bylang.items():
+            pages = pages_for(lang, list(dict.fromkeys(t for _, t in items)))
+            for k, t in items:
+                hit = pick(pages.get(t), todo[k][1])
+                if hit:
+                    chosen[k] = (lang, hit[0], hit[1])
 
-    with ThreadPoolExecutor(max_workers=1) as ex:
-        list(ex.map(job, todo))
+    metas = {}
+    for lang in {c[0] for c in chosen.values()}:
+        metas[lang] = file_meta(lang, [c[1] for c in chosen.values() if c[0] == lang])
+    for k in todo:
+        c = chosen.get(k)
+        m = c and metas.get(c[0], {}).get(c[1].replace(" ", "_"))
+        if c and m:
+            out[k] = {"u": c[2]["source"], "w": c[2].get("width"), "h": c[2].get("height"), **m}
+        else:
+            out[k] = {"_t": int(now), "v": VER}
 
     got = sum(1 for v in out.values() if v.get("u"))
     Path(a.out).write_text(json.dumps({"img": out}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"placeimg: 対象 {len(want)} / 画像あり {got} / 今回照会 {len(todo)}")
-    for w in WHY[:25]:
-        print("  miss:", w)
-    for k in list(out)[:6]:
-        print("  ", k, (out[k].get("u") or "-")[-60:], out[k].get("l", ""))
+    print(f"placeimg: 対象 {len(want)} / 画像あり {got} / 今回照会 {len(todo)}（採用 {len(chosen)}）")
+    misses = [k for k in todo if not out[k].get("u")]
+    print("  画像なし:", " ".join(misses[:80]))
+    for k in [k for k in todo if out[k].get("u")][:10]:
+        print("  ", k, out[k]["u"].rsplit("/", 1)[-1][:60], out[k]["l"])
 
 
 if __name__ == "__main__":
