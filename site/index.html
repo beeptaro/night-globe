@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>夜の検索地球儀</title>
-<meta name="claude:search" content="A live, slowly turning night-time globe where each country's trending search words glow like city lights. The real day-night terminator follows the current time, so words shine brightest in countries where it is night. Drag to spin, hover a word for its country, local time and search volume. Works as a full-screen screensaver, in the spirit of a word cloud on a night-earth satellite image.">
+<meta name="claude:search" content="A live, slowly turning green-phosphor wireframe globe, styled like a retro computer terminal, where each country's trending search words glow on the night side. The real day-night terminator follows the current time, and a Nixie tube clock glows in the corner. Drag to spin, hover a word for its country, local time and search volume, click for related news. Works as a full-screen screensaver, like a CRT radar display or a vintage mission-control monitor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Oswald:wght@200;300&display=swap">
 <style>
-/* VOICE occasion, hushed: a quiet object to leave running on a screen at night
-   IDEA a night-earth satellite photograph, except the city lights are words people are searching for
-   PICTURE one full-bleed rotating globe; real sun terminator; words glow amber on the night side, pale blue by day
-   COLOUR space black #03050c, ocean #0a1230, land #18224a, lamp amber #ffb35c, hot white #fff1d2
-   TYPE Outfit + Zen Kaku Gothic New; words fall back to system fonts for every script
-   LAYOUT globe fills the screen; quiet title top-left, clock and controls bottom; on a phone the globe sits between them */
-:root{color-scheme:dark;--bg:#03050c;--ink:#e9ecf7;--dim:#8d95b5;--lamp:#ffb35c;--line:rgba(160,180,255,.16);--panel:rgba(8,12,30,.82)}
+/* VOICE occasion, hushed: an old monitor left glowing in a dark room
+   IDEA a green-phosphor CRT tracking display, with a Nixie tube clock bolted beside it
+   PICTURE one full-bleed vector wireframe globe; real terminator as a dashed line; trending words lit in phosphor green on the night side
+   COLOUR black-green #010805, phosphor #39ff7a, dim phosphor #1c8a45, Nixie neon orange #ff8a2a only in the clock
+   TYPE VT323 + DotGothic16 for everything on the terminal; Oswald 200 for the Nixie numerals
+   LAYOUT globe fills the screen; prompt-style title top-left, Nixie clock bottom-left, bracket buttons bottom-right; phone stacks them */
+:root{color-scheme:dark;--bg:#010805;--ink:#9dffbb;--hi:#d6ffe1;--dim:#3fae68;--ph:#39ff7a;--line:rgba(57,255,122,.32);--panel:rgba(1,12,6,.9);--neon:#ff8a2a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New","Outfit",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:20px/1.3 "VT323","DotGothic16",ui-monospace,monospace;overflow:hidden;text-shadow:0 0 6px rgba(57,255,122,.35)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -25,83 +25,103 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New","
 <style>
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 #cv.drag{cursor:grabbing}
+#crt{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);animation:flick 6s steps(1) infinite}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.94}48%{opacity:1}83%{opacity:.97}}
 .ui{position:fixed;z-index:2;transition:opacity 1.2s ease}
-body.calm .ui{opacity:0;pointer-events:none}
+.fade{transition:opacity 1.2s ease}
+body.calm .ui,body.calm .fade{opacity:0;pointer-events:none}
 body.calm #cv{cursor:none}
 body.calm #card{display:none}
-.head{top:max(20px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));max-width:min(440px,calc(100% - 48px))}
-.head h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Zen Kaku Gothic New",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
-.head p{margin:0;color:var(--dim);font-size:14px}
-.head #load{color:var(--lamp)}
-.head #live{color:var(--ink)}
+.head{top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));max-width:min(470px,calc(100% - 48px))}
+.head .sys{color:var(--dim);font-size:18px;margin:0 0 2px}
+.head h1{font:400 clamp(30px,3.6vw,44px)/1.05 "DotGothic16",monospace;color:var(--hi);margin:0 0 8px;text-shadow:0 0 10px rgba(57,255,122,.7)}
+.head p{margin:0;color:var(--ink);font:15px/1.6 "DotGothic16",monospace}
+.head #live{color:var(--ph)}
+.head #load{color:var(--hi)}
+.cur{display:inline-block;width:.6em;height:1em;background:var(--ph);vertical-align:-2px;margin-left:4px;animation:blink 1.1s steps(1) infinite;box-shadow:0 0 8px var(--ph)}
+@keyframes blink{50%{opacity:0}}
 </style>
 <header class="ui head">
+<p class="sys">&gt; night_globe --live --countries 30</p>
 <h1>夜の検索地球儀</h1>
-<p>世界30か国の急上昇ワードが、夜の街明かりのように灯ります。昼夜の境目はいまの太陽の位置に合わせています。<span id="live"></span> <span id="load">地球を組み立て中…</span></p>
+<p>世界30か国の急上昇ワードを受信中。夜の側にある国ほど明るく灯ります。昼夜の境界線はいまの太陽の位置です。<span id="live"></span> <span id="load">地形データ読込中</span><span class="cur"></span></p>
 </header>
 
 <style>
-.foot{left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.clock{font:300 clamp(28px,3vw,38px)/1 "Outfit",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.clock small{font-size:14px;color:var(--dim);margin-left:8px;letter-spacing:0}
-.night{color:var(--dim);font-size:14px;margin-top:6px;max-width:52ch}
-.night b{color:var(--lamp);font-weight:400}
+.foot{position:fixed;z-index:2;left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.nixie{display:inline-flex;width:max-content;max-width:100%;align-items:flex-end;gap:5px;padding:10px 12px 0;background:linear-gradient(#1a1410,#0b0806);border:1px solid #3a2a1c;border-radius:8px 8px 4px 4px;box-shadow:0 10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,220,180,.08);text-shadow:none;transition:opacity 1.2s ease}
+body.calm .nixie{opacity:.85}
+.tube{position:relative;width:clamp(30px,3vw,40px);height:clamp(54px,5.4vw,72px);border-radius:14px 14px 4px 4px;background:radial-gradient(ellipse at 50% 60%,rgba(255,120,40,.10),transparent 70%),repeating-radial-gradient(circle at 50% 50%,rgba(140,110,80,.16) 0 .6px,transparent .7px 3px),linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%,rgba(255,255,255,0) 72%,rgba(255,255,255,.05)),#120c08;border:1px solid rgba(255,230,200,.14);box-shadow:inset 0 0 12px rgba(0,0,0,.8);margin-bottom:8px;overflow:hidden}
+.tube::after{content:"";position:absolute;left:18%;top:5%;width:16%;height:40%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.18),transparent);pointer-events:none}
+.tube span{position:absolute;inset:0;display:grid;place-items:center;font:200 clamp(42px,4.3vw,58px)/1 "Oswald",sans-serif;color:rgba(255,150,80,.07);padding-top:4px}
+.tube b{position:absolute;inset:0;display:grid;place-items:center;font:200 clamp(42px,4.3vw,58px)/1 "Oswald",sans-serif;color:#ffd2a1;padding-top:4px;text-shadow:0 0 2px #fff0d8,0 0 6px #ff9a3c,0 0 14px #ff6a00,0 0 28px rgba(255,90,0,.7)}
+.dots{display:flex;flex-direction:column;gap:12px;margin:0 1px 26px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#ffb070;box-shadow:0 0 4px #ff9a3c,0 0 10px #ff6a00}
+.nx-label{font:15px "VT323",monospace;color:rgba(255,170,110,.7);align-self:center;margin:0 2px 8px 6px;writing-mode:vertical-rl;letter-spacing:.1em}
+.night{color:var(--dim);font:15px/1.5 "DotGothic16",monospace;margin-top:10px;max-width:52ch}
+.night b{color:var(--ph);font-weight:400}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
-.btns button{font:500 14px "Outfit","Zen Kaku Gothic New",sans-serif;color:var(--ink);background:rgba(20,28,60,.55);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;backdrop-filter:blur(6px)}
-.btns button:hover{border-color:rgba(255,179,92,.6)}
-.btns button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
-.btns button[aria-pressed=true]{color:var(--lamp);border-color:rgba(255,179,92,.6)}
-#tip{position:fixed;z-index:3;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;opacity:0;transition:opacity .2s;max-width:260px;backdrop-filter:blur(8px)}
+.btns button{white-space:nowrap;font:20px "VT323","DotGothic16",monospace;color:var(--ph);background:rgba(1,14,6,.75);border:1px solid var(--line);border-radius:0;min-height:44px;padding:0 14px;cursor:pointer;text-shadow:0 0 6px rgba(57,255,122,.5)}
+.btns button::before{content:"[ "}.btns button::after{content:" ]"}
+.btns button:hover{background:var(--ph);color:var(--bg);text-shadow:none}
+.btns button:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+.btns button[aria-pressed=true]{background:rgba(57,255,122,.18)}
+#tip{position:fixed;z-index:3;pointer-events:none;background:var(--panel);border:1px solid var(--line);padding:8px 12px;font:15px/1.5 "DotGothic16",monospace;opacity:0;transition:opacity .2s;max-width:280px}
 #tip.on{opacity:1}
-#tip strong{display:block;font-size:17px;color:#fff1d2;font-weight:700;margin-bottom:2px;overflow-wrap:anywhere}
+#tip strong{display:block;font-size:19px;color:var(--hi);font-weight:400;margin-bottom:2px;overflow-wrap:anywhere}
+#tip strong::before{content:"> "}
 #tip span{color:var(--dim)}
 #tip em{display:block;font-style:normal;margin-top:6px;color:var(--ink);font-size:13px}
 #tip em:empty{display:none}
-@media(max-width:600px){.foot{flex-direction:column;align-items:stretch}.btns button{flex:1}.head p{font-size:13px}}
+@media(max-width:600px){.foot{flex-direction:column;align-items:stretch}.btns button{flex:1;padding:0 4px;white-space:nowrap;font-size:18px}.btns button::before,.btns button::after{content:none}.head .sys{display:none}.head p{font-size:13px}.nixie{align-self:flex-start}}
 </style>
-<footer class="ui foot">
+<footer class="foot">
 <div>
-<div class="clock" id="clock">--:--<small>UTC</small></div>
-<div class="night" id="night">&nbsp;</div>
+<div class="nixie" id="clock" role="timer" aria-label="現在時刻"></div>
+<div class="night fade" id="night">&nbsp;</div>
 </div>
-<div class="btns">
+<div class="btns fade">
 <button id="bPause" aria-pressed="false">一時停止</button>
 <button id="bInfo" aria-pressed="false">ワード一覧</button>
 <button id="bFull">全画面</button>
 </div>
 </footer>
 <style>
-#card{position:fixed;z-index:3;background:var(--panel);border:1px solid rgba(255,179,92,.4);border-radius:12px;padding:14px 16px 12px;width:min(320px,calc(100% - 24px));backdrop-filter:blur(10px);display:none}
+#card{position:fixed;z-index:3;background:var(--panel);border:1px solid var(--ph);padding:12px 14px 10px;width:min(330px,calc(100% - 24px));display:none;font:15px/1.5 "DotGothic16",monospace;box-shadow:0 0 18px rgba(57,255,122,.25)}
 #card.on{display:block}
-#card strong{display:block;font-size:19px;color:#fff1d2;margin-right:40px;overflow-wrap:anywhere}
-#card span{display:block;color:var(--dim);font-size:13px;margin:2px 0 10px}
-#card a{display:block;color:var(--lamp);text-decoration:none;font-size:14px;padding:6px 0;overflow-wrap:anywhere}
+#card strong{display:block;font-size:20px;font-weight:400;color:var(--hi);margin-right:40px;overflow-wrap:anywhere}
+#card strong::before{content:"> "}
+#card span{display:block;color:var(--dim);font-size:13px;margin:2px 0 8px}
+#card a{display:block;color:var(--ph);text-decoration:none;padding:6px 0;overflow-wrap:anywhere}
+#card a::before{content:"→ "}
 #card a[hidden]{display:none}
-#card a:hover{text-decoration:underline}
-#cardX{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:16px}
+#card a:hover{background:var(--ph);color:var(--bg);text-shadow:none}
+#cardX{position:absolute;top:6px;right:6px;width:38px;height:38px;border:1px solid var(--line);background:none;color:var(--ph);cursor:pointer;font:20px "VT323",monospace}
 </style>
-<div id="card"><button id="cardX" aria-label="閉じる">×</button><strong></strong><span></span><a class="n" target="_blank" rel="noopener"></a><a class="g" target="_blank" rel="noopener">Googleで検索する</a></div>
+<div id="card"><button id="cardX" aria-label="閉じる">X</button><strong></strong><span></span><a class="n" target="_blank" rel="noopener"></a><a class="g" target="_blank" rel="noopener">Googleで検索する</a></div>
 <div id="tip" role="status"><strong></strong><span></span><em></em></div>
 
 <style>
-#info{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);backdrop-filter:blur(14px);padding:max(22px,env(safe-area-inset-top)) 22px 22px;overflow-y:auto;transform:translateX(100%);transition:transform .45s ease}
+#info{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--ph);padding:max(20px,env(safe-area-inset-top)) 20px 20px;overflow-y:auto;transform:translateX(100%);transition:transform .35s steps(6);font:14px/1.6 "DotGothic16",monospace}
 #info.on{transform:none}
-#info h2{font:700 22px/1.2 "Zen Kaku Gothic New",sans-serif;margin:0 0 6px}
-#info .note{color:var(--dim);font-size:13px;margin:0 0 16px}
-#info .row{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
-#info .row b{color:var(--lamp);font-weight:500}
+#info h2{font:400 22px/1.2 "DotGothic16",monospace;color:var(--hi);margin:0 0 6px}
+#info h2::before{content:"$ "}
+#info .note{color:var(--dim);font-size:13px;margin:0 0 14px}
+#info .row{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px dashed var(--line)}
+#info .row b{color:var(--ph);font-weight:400}
 #info .row span{overflow-wrap:anywhere;color:var(--ink)}
 #info .row i{font-style:normal;color:var(--dim);white-space:nowrap}
-#info button{float:right;font:500 14px "Outfit",sans-serif;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+#info button{float:right;font:20px "VT323",monospace;color:var(--ph);background:none;border:1px solid var(--line);min-height:40px;padding:0 12px;cursor:pointer}
 </style>
 <aside id="info" aria-label="ワード一覧">
-<button id="bClose">閉じる</button>
-<h2>灯っているワード</h2>
+<button id="bClose">[ 閉じる ]</button>
+<h2>受信中のワード</h2>
 <p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。</p>
 <div id="list"></div>
 </aside>
 
 <canvas id="cv" aria-label="急上昇ワードが光る回転する地球儀"></canvas>
+<div id="crt"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -184,37 +204,37 @@ function size(){
 }
 addEventListener('resize',size);size();
 
+const FONT=fs=>`${fs}px "VT323","DotGothic16",ui-monospace,monospace`;
 function drawBg(t){
-  ctx.fillStyle='#03050c';ctx.fillRect(0,0,W,H);
-  for(const s of stars){ctx.globalAlpha=s.a*(reduce?1:.75+.25*Math.sin(t/1400+s.p));ctx.fillStyle='#cfd8ff';ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}
+  ctx.fillStyle='#010805';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#7dffa6';
+  for(const s of stars){ctx.globalAlpha=s.a*.55*(reduce?1:.7+.3*Math.sin(t/1400+s.p));ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}
   ctx.globalAlpha=1;
   const[cx,cy]=proj.translate();
-  const g=ctx.createRadialGradient(cx,cy,R*.96,cx,cy,R*1.28);
-  g.addColorStop(0,'rgba(90,130,255,.28)');g.addColorStop(.35,'rgba(60,90,220,.09)');g.addColorStop(1,'rgba(40,60,180,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.28,0,7);ctx.fill();
+  const g=ctx.createRadialGradient(cx,cy,R*.97,cx,cy,R*1.22);
+  g.addColorStop(0,'rgba(57,255,122,.16)');g.addColorStop(.3,'rgba(57,255,122,.05)');g.addColorStop(1,'rgba(57,255,122,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.22,0,7);ctx.fill();
 }
 function drawGlobe(){
-  const[cx,cy]=proj.translate();
-  const sp=proj(S),vis=d3.geoDistance(S,center())<Math.PI/2;
-  const lx=vis&&sp?sp[0]:cx+(sp?sp[0]-cx:0)*.2,ly=vis&&sp?sp[1]:cy;
-  const og=ctx.createRadialGradient(lx,ly,R*.1,cx,cy,R*1.05);
-  og.addColorStop(0,'#16285e');og.addColorStop(1,'#070d24');
-  ctx.beginPath();path({type:'Sphere'});ctx.fillStyle=og;ctx.fill();
-  ctx.beginPath();path(grat);ctx.strokeStyle='rgba(130,160,255,.07)';ctx.lineWidth=.6;ctx.stroke();
-  if(land){ctx.beginPath();path(land);ctx.fillStyle='#202d60';ctx.fill();ctx.strokeStyle='rgba(160,190,255,.3)';ctx.lineWidth=.7;ctx.stroke()}
+  ctx.beginPath();path({type:'Sphere'});ctx.fillStyle='#020d06';ctx.fill();
+  ctx.beginPath();path(d3.geoCircle().center(S).radius(90)());ctx.fillStyle='rgba(57,255,122,.045)';ctx.fill();
+  ctx.beginPath();path(grat);ctx.strokeStyle='rgba(57,255,122,.13)';ctx.lineWidth=.5;ctx.stroke();
+  if(land){ctx.beginPath();path(land);ctx.fillStyle='rgba(57,255,122,.07)';ctx.fill();ctx.strokeStyle='rgba(90,255,150,.62)';ctx.lineWidth=.8;ctx.stroke()}
   const A=anti();
-  for(const[r,a]of[[96,.1],[93,.12],[90,.34]]){ctx.beginPath();path(d3.geoCircle().center(A).radius(r)());ctx.fillStyle=`rgba(1,2,10,${a})`;ctx.fill()}
-  ctx.beginPath();path({type:'Sphere'});ctx.strokeStyle='rgba(140,170,255,.35)';ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.fillStyle='rgba(0,5,2,.3)';ctx.fill();
+  ctx.setLineDash([3,5]);ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.strokeStyle='rgba(120,255,170,.5)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
+  ctx.save();ctx.shadowColor='rgba(57,255,122,.8)';ctx.shadowBlur=10;
+  ctx.beginPath();path({type:'Sphere'});ctx.strokeStyle='rgba(120,255,170,.75)';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
 }
 const center=()=>[-rot[0],-rot[1]];
 
 function drawDust(t){
-  const c=center();ctx.fillStyle='#ffc27a';
+  const c=center();ctx.fillStyle='#6dff9b';
   for(const d of dust){
     if(d3.geoDistance(d.p,c)>1.45)continue;
     const n=night(d.p);if(n<.05)continue;
     const xy=proj(d.p);
-    ctx.globalAlpha=n*d.a*(reduce?1:.65+.35*Math.sin(t/900+d.ph));
+    ctx.globalAlpha=n*d.a*.8*(reduce?1:.6+.4*Math.sin(t/900+d.ph));
     ctx.fillRect(xy[0],xy[1],d.r,d.r);
   }
   ctx.globalAlpha=1;
@@ -231,47 +251,43 @@ function drawWords(t,dt){
     if(!front){s.al=Math.max(0,s.al-dt*2);continue}
     const cosA=Math.cos(dist),n=night(s.p),m=mag(s.w);
     const pz=s.pulse>0?Math.sin(Math.PI*(1-s.pulse)):0;
-    const fs=Math.max(10,R*(.026+.036*m)*(.5+.5*cosA)*(1+.3*pz));
+    const fs=Math.max(13,R*(.032+.042*m)*(.5+.5*cosA)*(1+.25*pz));
     const xy=proj(s.p);
-    ctx.font=`700 ${fs}px "Zen Kaku Gothic New","Outfit",system-ui,sans-serif`;
+    ctx.font=FONT(fs);
     const tw=ctx.measureText(s.w.t).width;
-    items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-3,xy[1]-fs*1.55,xy[0]+tw/2+3,xy[1]-fs*.25]});
+    items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-4,xy[1]-fs*1.25,xy[0]+tw/2+4,xy[1]-fs*.1]});
   }
   items.sort((a,b)=>(b.m+b.n*.6+b.pz)-(a.m+a.n*.6+a.pz));
   const placed=[];hits=[];
+  const blinkOn=Math.floor(t/530)%2===0;
   for(const it of items){
     const b=it.box,clash=placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
     const tgt=it.s.out||clash?0:1;
     it.s.al+=(tgt-it.s.al)*Math.min(1,dt*(tgt?1.4:3));
     if(!clash&&!it.s.out)placed.push(b);
     if(it.s.al<.01)continue;
-    const a=it.s.al*Math.min(1,it.cosA*2.2),n=it.n,fs=it.fs;
+    const a=it.s.al*Math.min(1,it.cosA*2.2),n=it.n,fs=it.fs,lit=n>.5;
+    const mk=2+1.5*it.m;
     ctx.globalAlpha=a*(.35+.65*n);
-    ctx.fillStyle=n>.5?'#ffd9a0':'#a9c0ff';
-    ctx.shadowColor=n>.5?'rgba(255,160,60,.95)':'rgba(120,160,255,.6)';ctx.shadowBlur=4+6*n;
-    ctx.beginPath();ctx.arc(it.x,it.y,1.4+1.6*it.m,0,7);ctx.fill();
+    ctx.fillStyle=lit?'#9dffbb':'#2f9e5a';
+    ctx.fillRect(it.x-mk/2,it.y-mk/2,mk,mk);
     if(it.s.pulse>0){
-      ctx.shadowBlur=0;ctx.globalAlpha=a*it.s.pulse*.8;ctx.strokeStyle='#ffcf8a';ctx.lineWidth=1.2;
-      ctx.beginPath();ctx.arc(it.x,it.y,(1-it.s.pulse)*fs*2.6+3,0,7);ctx.stroke();
+      const r=(1-it.s.pulse)*fs*2.2+5,k=Math.min(8,r*.45);
+      ctx.globalAlpha=a*it.s.pulse;ctx.strokeStyle='#b8ffce';ctx.lineWidth=1.2;ctx.beginPath();
+      for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.moveTo(it.x+sx*r,it.y+sy*(r-k));ctx.lineTo(it.x+sx*r,it.y+sy*r);ctx.lineTo(it.x+sx*(r-k),it.y+sy*r)}
+      ctx.stroke();
     }
-    ctx.shadowBlur=0;
-    const tx=Math.min(W-it.tw/2-8,Math.max(it.tw/2+8,it.x)),ty=it.y-fs*.5;
-    if(n>.3){
-      ctx.save();ctx.translate(tx,ty-fs*.32);ctx.scale(it.tw/2+fs*.9,fs*1.1);
-      const gg=ctx.createRadialGradient(0,0,0,0,0,1);
-      gg.addColorStop(0,`rgba(255,150,50,${.22*n*(1+it.pz)})`);gg.addColorStop(1,'rgba(255,150,50,0)');
-      ctx.globalAlpha=a;ctx.fillStyle=gg;ctx.beginPath();ctx.arc(0,0,1,0,7);ctx.fill();ctx.restore();
-    }
-    ctx.font=`700 ${fs}px "Zen Kaku Gothic New","Outfit",system-ui,sans-serif`;
-    ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    ctx.globalAlpha=a*(.3+.7*n);
+    const tx=Math.min(W-it.tw/2-14,Math.max(it.tw/2+8,it.x)),ty=it.y-fs*.35;
+    ctx.font=FONT(fs);ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.globalAlpha=a*(.28+.72*n);
     const hot=it.m*.6+it.pz*.6;
-    ctx.fillStyle=n>.5?(hot>.45?'#fff1d2':'#ffc47e'):'#b8c8f5';
-    ctx.shadowColor=n>.5?'rgba(255,150,40,.85)':'rgba(110,150,255,.4)';
-    ctx.shadowBlur=Math.min(10,(n>.5?fs*.45:fs*.2)*(1+it.pz));
+    ctx.fillStyle=lit?(hot>.45?'#e4ffec':'#5dff95'):'#2a8f52';
+    ctx.shadowColor=lit?'rgba(57,255,122,.9)':'rgba(57,255,122,.25)';
+    ctx.shadowBlur=Math.min(12,(lit?fs*.5:fs*.15)*(1+it.pz));
     ctx.fillText(it.s.w.t,tx,ty);
+    if(it.pz>0&&blinkOn){ctx.fillRect(tx+it.tw/2+3,ty-fs*.62,fs*.42,fs*.68)}
     ctx.shadowBlur=0;
-    hits.push({b:[tx-it.tw/2-3,it.box[1],tx+it.tw/2+3,it.box[3]],s:it.s});
+    hits.push({b:[tx-it.tw/2-4,it.box[1],tx+it.tw/2+4,it.box[3]],s:it.s});
   }
   ctx.globalAlpha=1;ctx.shadowBlur=0;
   for(const s of slots)if(s.pulse>0)s.pulse=Math.max(0,s.pulse-dt/2.6);
@@ -296,14 +312,29 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 
-const fmt=new Intl.DateTimeFormat('ja-JP',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hour12:false});
+const clockEl=$('clock'),digits=[];
+{
+  const off=-new Date().getTimezoneOffset(),tzl=off===540?'JST':off===0?'UTC':`UTC${off>0?'+':'-'}${Math.floor(Math.abs(off)/60)}${Math.abs(off)%60?':'+Math.abs(off)%60:''}`;
+  let html='';
+  for(let i=0;i<6;i++){if(i===2||i===4)html+='<div class="dots"><i></i><i></i></div>';html+='<div class="tube"><span>8</span><b></b></div>'}
+  clockEl.innerHTML=html+'<div class="nx-label"></div>';
+  clockEl.querySelector('.nx-label').textContent=tzl;
+  clockEl.querySelectorAll('.tube b').forEach(b=>digits.push(b));
+}
+let lastClock='';
+function tick(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0'),str=p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  if(str===lastClock)return;
+  for(let i=0;i<6;i++)if(str[i]!==lastClock[i])digits[i].textContent=str[i];
+  lastClock=str;clockEl.setAttribute('aria-label',`現在時刻 ${str.slice(0,2)}時${str.slice(2,4)}分`);
+}
+tick();setInterval(tick,200);
 function ui(){
-  $('clock').firstChild.nodeValue=fmt.format(new Date());
   const dark=C.filter(c=>night(c.a[0])>.5).map(c=>c.name);
   const el=$('night');el.textContent='';
-  if(!dark.length){el.textContent='いま夜の国はありません';return}
+  if(!dark.length){el.textContent='> 夜の国：なし';return}
   const b=document.createElement('b');b.textContent=dark.slice(0,6).join('・')+(dark.length>6?` ほか${dark.length-6}か国`:'');
-  el.append('いま夜：',b);
+  el.append('> 夜の国：',b);
 }
 
 function hitAt(x,y){for(let i=hits.length-1;i>=0;i--){const b=hits[i].b;if(x>=b[0]-4&&x<=b[2]+4&&y>=b[1]-4&&y<=b[3]+10)return hits[i].s}return null}
