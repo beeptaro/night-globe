@@ -88,7 +88,7 @@ body.calm .nixie{opacity:.85}
 </div>
 </footer>
 <style>
-#dossier{position:fixed;z-index:3;right:max(24px,env(safe-area-inset-right));top:50%;width:min(380px,calc(100% - 24px));transform:translate(24px,-50%);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;background:rgba(1,10,5,.88);border:1px solid var(--ph);box-shadow:0 0 22px rgba(57,255,122,.22),inset 0 0 30px rgba(57,255,122,.05);font:15px/1.55 "DotGothic16",monospace}
+#dossier{position:fixed;z-index:3;right:max(24px,env(safe-area-inset-right));top:50%;width:min(400px,calc(100% - 24px));transform:translate(24px,-50%);opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;background:rgba(1,10,5,.88);border:1px solid var(--ph);box-shadow:0 0 22px rgba(57,255,122,.22),inset 0 0 30px rgba(57,255,122,.05);font:15px/1.55 "DotGothic16",monospace}
 #dossier.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}
 #dossier .dh{display:flex;justify-content:space-between;gap:10px;padding:6px 12px;background:var(--ph);color:var(--bg);text-shadow:none;font:18px/1.2 "VT323",monospace}
 #dossier .dh b{font-weight:400;white-space:nowrap}
@@ -96,7 +96,9 @@ body.calm .nixie{opacity:.85}
 #dossier .dsub{padding:6px 12px 0;color:var(--dim);font:17px/1.2 "VT323",monospace;border-bottom:1px dashed var(--line);padding-bottom:6px}
 #dossier dl{margin:0;padding:8px 12px;display:grid;grid-template-columns:6.2em minmax(0,1fr);column-gap:10px;row-gap:3px}
 #dossier dt{color:var(--dim);font:18px/1.35 "VT323",monospace}
-#dossier dd{margin:0;color:var(--hi);overflow-wrap:anywhere;min-height:1.4em}
+#dossier dd{margin:0;color:var(--hi);overflow-wrap:anywhere;min-height:1.4em;white-space:pre-line}
+#dossier dd.prof{color:var(--ink);font-size:14px}
+#dossier{max-height:calc(100% - 150px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
 #dossier dd.big{font-size:22px;line-height:1.3;text-shadow:0 0 10px rgba(57,255,122,.7)}
 #dossier .links{display:flex;flex-direction:column;padding:2px 12px 10px;opacity:0;transition:opacity .4s}
 #dossier .links.on{opacity:1}
@@ -105,13 +107,13 @@ body.calm .nixie{opacity:.85}
 #dossier .links a:hover{background:var(--ph);color:var(--bg);text-shadow:none}
 #dossier .links a[hidden]{display:none}
 body.brief .head{opacity:.35}
-@media(max-width:600px){#dossier dd.big{font-size:19px}#dossier{font-size:14px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
+@media(max-width:600px){#dossier dd.big{font-size:19px}#dossier{max-height:44%;font-size:13px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
 </style>
 <aside id="dossier" aria-live="polite" aria-label="調査ファイル">
 <div class="dh"><b id="dsId">INTERCEPT 001</b><span class="rec">● REC</span></div>
 <div class="dsub" id="dsDtg"></div>
 <dl id="dsBody"></dl>
-<div class="links" id="dsLinks"><a id="dsNews" target="_blank" rel="noopener"></a><a id="dsG" target="_blank" rel="noopener">Googleで検索する</a></div>
+<div class="links" id="dsLinks"></div>
 </aside>
 <div id="tip" role="status"><strong></strong><span></span><em></em></div>
 
@@ -362,7 +364,7 @@ function showTip(s,x,y){
   let lt='';try{lt=new Intl.DateTimeFormat('ja-JP',{timeZone:s.c.tz,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch(e){}
   let ago='';if(s.w.s){const m=Math.round((Date.now()-Date.parse(s.w.s))/6e4);ago=m<60?`・${Math.max(1,m)}分前から急上昇`:`・${Math.round(m/60)}時間前から急上昇`}
   tip.querySelector('span').textContent=`${s.c.name}・現地 ${lt}・検索 ${s.w.v.toLocaleString()}件以上${ago}`;
-  tip.querySelector('em').textContent=s.w.n?s.w.n.t:'';
+  tip.querySelector('em').textContent=s.w.n&&s.w.n.length?s.w.n[0].t:'';
   const w=tip.offsetWidth,h=tip.offsetHeight;
   tip.style.left=Math.min(W-w-12,Math.max(12,x+14))+'px';tip.style.top=Math.min(H-h-12,Math.max(12,y+14))+'px';
   tip.classList.add('on');
@@ -405,7 +407,10 @@ function dossierRows(s){
     ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+`],
     ['DETECTED',ago],
   ];
-  if(w.n)rows.push(['INTEL',w.n.t+(w.n.src?`／${w.n.src}`:'')]);
+  const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'フランス語版',de:'ドイツ語版',it:'イタリア語版',ko:'韓国語版',zh:'中国語版',ar:'アラビア語版',th:'タイ語版',vi:'ベトナム語版',id:'インドネシア語版',tr:'トルコ語版',nl:'オランダ語版',sv:'スウェーデン語版',pl:'ポーランド語版',hi:'ヒンディー語版',ta:'タミル語版'};
+  if(w.p)rows.push(['PROFILE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`:'\n［Wikipedia］'),'prof']);
+  else if(w.n&&w.n[0]&&w.n[0].sn)rows.push(['BRIEF',w.n[0].sn]);
+  if(w.n&&w.n.length)rows.push(['INTEL',w.n.map(x=>`・${x.t}${x.src?`／${x.src}`:''}`).join('\n')]);
   return rows;
 }
 
@@ -427,12 +432,12 @@ function startBrief(s,manual){
   s.out=false;s.swap=t+6e4;
   recent.push(s.c.code);if(recent.length>7)recent.shift();
   B.from=rot.slice();
-  const mob=W<600,dx=!mob&&W>900?16:0,dy=mob?22:0;
+  const mob=W<600,dx=!mob&&W>900?16:0,dy=mob?32:0;
   let lon=-(s.p[0]+dx);while(lon-B.from[0]>180)lon-=360;while(lon-B.from[0]<-180)lon+=360;
   B.to=[lon,Math.max(-60,Math.min(60,-(s.p[1]*.85+dy)))];
   const ang=Math.hypot(lon-B.from[0],B.to[1]-B.from[1]);
   B.dur=reduce?1:Math.min(3600,1300+ang*14);
-  zoomTo=W<600?1.12:1.24;
+  zoomTo=W<600?1.05:1.24;
   ds.classList.remove('on');dsLinks.classList.remove('on');
   document.body.classList.add('brief');
 }
@@ -443,9 +448,12 @@ function showDossier(){
   B.rows=dossierRows(s);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
-  const n=$('dsNews');
-  if(s.w.n&&/^https?:\/\//.test(s.w.n.u)){n.href=s.w.n.u;n.textContent='関連ニュースを開く';n.hidden=false}else n.hidden=true;
-  $('dsG').href='https://www.google.com/search?q='+encodeURIComponent(s.w.t);
+  const L=[];
+  (s.w.n||[]).forEach((x,i)=>L.push([x.u,`ニュース${i+1}を開く${x.src?`（${x.src}）`:''}`]));
+  if(s.w.p&&s.w.p.u)L.push([s.w.p.u,'Wikipediaを開く']);
+  L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),'Googleで検索する']);
+  dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+  ds.scrollTop=0;
   ds.classList.add('on');
 }
 function renderTyped(){
@@ -472,8 +480,8 @@ function stepBrief(t,dt){
   }else if(B.phase==='lock'){
     if(t-B.t0>(reduce?0:950)){B.phase='hold';B.t0=t;showDossier();s.pulse=1}
   }else if(B.phase==='hold'){
-    if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*48);renderTyped();if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t}}
-    else if(t-B.hold>(B.manual?16000:9000))endBrief();
+    if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
+    else if(t-B.hold>(B.manual?18000:Math.min(17000,8000+B.total*30)))endBrief();
   }else if(B.phase==='out'){
     if(t-B.t0>900){B.phase='idle';B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
   }
@@ -518,6 +526,15 @@ function liveText(){
   const m=Math.max(0,Math.round((Date.now()-updated)/6e4));
   el.textContent=m<1?'最終更新：たったいま':m<60?`最終更新：${m}分前`:`最終更新：${Math.floor(m/60)}時間${m%60}分前`;
 }
+const okUrl=u=>typeof u==='string'&&/^https:\/\//.test(u);
+function newsOf(n){
+  const arr=Array.isArray(n)?n:n?[n]:[];
+  return arr.filter(x=>x&&typeof x.t==='string'&&okUrl(x.u)).slice(0,3).map(x=>({t:String(x.t).slice(0,160),u:x.u,src:String(x.src||'').slice(0,40),sn:String(x.sn||'').slice(0,200)}));
+}
+function profOf(p){
+  if(!p||typeof p.x!=='string'||!p.x)return null;
+  return{t:String(p.t||'').slice(0,80),x:String(p.x).slice(0,300),u:okUrl(p.u)?p.u:'',l:String(p.l||'').slice(0,5)};
+}
 async function loadTrends(){
   try{
     const r=await fetch('trends.json?'+Date.now(),{cache:'no-store'});
@@ -528,7 +545,7 @@ async function loadTrends(){
     for(const c of C){
       const e=d.countries[c.code];
       if(!e||!Array.isArray(e.w)||!e.w.length)continue;
-      c.w=e.w.filter(w=>w&&typeof w.t==='string'&&w.t).map(w=>({t:String(w.t).slice(0,60),v:+w.v||100,s:typeof w.s==='string'?w.s:null,n:w.n&&typeof w.n.t==='string'&&typeof w.n.u==='string'?{t:String(w.n.t),u:String(w.n.u),src:String(w.n.src||'')}:null}));
+      c.w=e.w.filter(w=>w&&typeof w.t==='string'&&w.t).map(w=>({t:String(w.t).slice(0,60),v:+w.v||100,s:typeof w.s==='string'?w.s:null,n:newsOf(w.n),p:profOf(w.p)}));
       c.next=0;
       for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
     }
