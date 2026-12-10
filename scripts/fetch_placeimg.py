@@ -23,7 +23,7 @@ from pathlib import Path
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 RETRY_MISS = 7 * 86400
-VER = 9
+VER = 10
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
@@ -94,6 +94,25 @@ def pages_for(lang, titles):
                 x = alias.get(x, x)
             if x in bytitle:
                 out[t] = bytitle[x]
+    return out
+
+
+def langlinks_en(lang, titles):
+    out = {}
+    for i in range(0, len(titles), 50):
+        chunk = titles[i:i + 50]
+        try:
+            d = api(lang, action="query", titles="|".join(chunk), redirects="1", prop="langlinks", lllang="en", lllimit="max")
+        except Exception as e:  # noqa: BLE001
+            print(f"[img] {lang} langlinks: {e}", file=sys.stderr)
+            continue
+        q = d.get("query") or {}
+        alias = {r["from"]: r["to"] for k in ("normalized", "redirects") for r in q.get(k) or []}
+        by = {p.get("title"): ((p.get("langlinks") or [{}])[0]).get("title") for p in q.get("pages") or []}
+        for t in chunk:
+            x = alias.get(alias.get(t, t), alias.get(t, t))
+            if by.get(x):
+                out[t] = by[x]
     return out
 
 
@@ -206,6 +225,20 @@ def main():
                 hit = pick(pages.get(t), todo[k][1], lang)
                 if hit:
                     chosen[k] = (lang, hit[0], hit[1])
+
+    # プロフィール記事（ニュース・パーク）で画像がないものは英語版の同じ記事も試す
+    left = [(k, todo[k][0][0]) for k in todo if k.startswith("w:") and k not in chosen and todo[k][0][0][0] != "en"]
+    bylang = {}
+    for k, (lang, t) in left:
+        bylang.setdefault(lang, []).append((k, t))
+    for lang, items in bylang.items():
+        en = langlinks_en(lang, list(dict.fromkeys(t for _, t in items)))
+        pairs = [(k, en[t]) for k, t in items if en.get(t)]
+        pages = pages_for("en", list(dict.fromkeys(t for _, t in pairs)))
+        for k, t in pairs:
+            hit = pick(pages.get(t), None, "en")
+            if hit:
+                chosen[k] = ("en", hit[0], hit[1])
 
     metas = {}
     for lang in {c[0] for c in chosen.values()}:
