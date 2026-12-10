@@ -46,10 +46,18 @@ def strip(h, n=80):
     return t[:n]
 
 
-def page_image(lang, title):
+def dist_km(a, b):
+    import math
+    (lo1, la1), (lo2, la2) = a, b
+    x = math.radians(lo2 - lo1) * math.cos(math.radians((la1 + la2) / 2))
+    y = math.radians(la2 - la1)
+    return 6371 * math.hypot(x, y)
+
+
+def page_image(lang, title, near=None):
     q = urllib.parse.urlencode({
         "action": "query", "format": "json", "formatversion": "2", "titles": title, "redirects": "1",
-        "prop": "pageimages|langlinks", "piprop": "thumbnail|name", "pithumbsize": "960",
+        "prop": "pageimages|langlinks|coordinates|pageprops", "ppprop": "disambiguation", "piprop": "thumbnail|name", "pithumbsize": "960",
         "pilicense": "free", "lllang": "en",
     })
     d = http_json(f"https://{lang}.wikipedia.org/w/api.php?{q}")
@@ -59,6 +67,14 @@ def page_image(lang, title):
         return None, None
     p = pages[0]
     en = ((p.get("langlinks") or [{}])[0]).get("title")
+    if "disambiguation" in (p.get("pageprops") or {}):
+        WHY.append(f"{lang}:{title} 曖昧さ回避")
+        return None, None
+    if near:
+        co = (p.get("coordinates") or [None])[0]
+        if not co or dist_km(near, (co["lon"], co["lat"])) > 60:
+            WHY.append(f"{lang}:{title} 座標不一致 {co and (co['lon'], co['lat'])}")
+            return None, None
     name, th = p.get("pageimage"), p.get("thumbnail")
     if not name or not th or BAD.search(name):
         WHY.append(f"{lang}:{title} 画像={name} th={bool(th)}")
@@ -83,14 +99,16 @@ def file_info(lang, name):
     return {"a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
 
 
-def lookup(lang, title):
-    hit, en = page_image(lang, title)
-    if not hit and lang != "en":
-        if not en:
-            WHY.append(f"{lang}:{title} 英語版リンクなし")
+def lookup(lang, title, near=None, alts=()):
+    hit, en = page_image(lang, title, near)
     if not hit and lang != "en" and en:
         lang, title = "en", en
-        hit, _ = page_image(lang, title)
+        hit, _ = page_image(lang, title, near)
+    for alt in alts:                      # 地名の英語表記（Tokyo, Osaka …）で英語版を直接引く
+        if hit:
+            break
+        lang, title = "en", alt
+        hit, _ = page_image(lang, title, near)
     if not hit:
         return False
     name, th = hit
@@ -104,11 +122,19 @@ def lookup(lang, title):
 
 
 def gaz_names(index_html):
+    """[(地名, (lon, lat), [英語表記の候補])]"""
     src = Path(index_html).read_text(encoding="utf-8")
     m = re.search(r"const GAZ=\{(.*?)\n\};", src, re.S)
     if not m:
         return []
-    return re.findall(r"\[-?[\d.]+,-?[\d.]+,'([^']+)'", m.group(1))
+    out = []
+    for lon, lat, name, al in re.findall(r"\[(-?[\d.]+),(-?[\d.]+),'([^']+)','([^']*)'\]", m.group(1)):
+        alts = []
+        for a in al.split("|")[:3]:
+            if re.fullmatch(r"[a-z .'-]+", a) and len(a) > 2:
+                alts.append(" ".join(w[:1].upper() + w[1:] for w in a.split(" ")))
+        out.append((name, (float(lon), float(lat)), alts))
+    return out
 
 
 def main():
@@ -128,8 +154,8 @@ def main():
             prev = {}
 
     want = {}  # key -> (lang, title)
-    for n in gaz_names(a.index):
-        want[f"g:{n}"] = ("ja", n)
+    for n, ll, alts in gaz_names(a.index):
+        want[f"g:{n}"] = ("ja", n, ll, alts)
     for path, key in ((a.news, "stories"), (a.parks, "parks")):
         try:
             d = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -138,13 +164,13 @@ def main():
         for x in d.get(key, []) if isinstance(d, dict) else []:
             p = x.get("p") if isinstance(x, dict) else None
             if isinstance(p, dict) and p.get("t") and p.get("l"):
-                want[f"w:{p['l']}:{p['t']}"] = (p["l"], p["t"])
+                want[f"w:{p['l']}:{p['t']}"] = (p["l"], p["t"], None, ())
 
     now = time.time()
     out, todo = {}, []
     for k, lt in want.items():
         v = prev.get(k)
-        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 2 and now - v.get("_t", 0) < RETRY_MISS)):
+        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 3 and now - v.get("_t", 0) < RETRY_MISS)):
             out[k] = v
         else:
             todo.append((k, lt))
@@ -152,13 +178,13 @@ def main():
     start = time.time()
 
     def job(item):
-        k, (lang, title) = item
+        k, (lang, title, near, alts) = item
         if time.time() - start > DEADLINE:
             return
         time.sleep(0.4)
         try:
-            r = lookup(lang, title)
-            out[k] = r if r else {"_t": int(now), "v": 2}
+            r = lookup(lang, title, near, alts)
+            out[k] = r if r else {"_t": int(now), "v": 3}
         except Exception as e:  # noqa: BLE001
             print(f"[img] {k}: {e}", file=sys.stderr)
 
