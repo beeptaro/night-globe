@@ -49,13 +49,15 @@ body.calm #cv{cursor:none}
 
 <style>
 .foot{position:fixed;z-index:2;left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.seg{display:inline-flex;width:max-content;max-width:100%;align-items:flex-end;gap:7px;padding:10px 12px 9px;background:rgba(1,14,6,.78);border:1px solid var(--line);box-shadow:inset 0 0 18px rgba(57,255,122,.05);text-shadow:none;transition:opacity 1.2s ease}
+.seg{display:inline-flex;width:max-content;max-width:100%;align-items:stretch;gap:14px;padding:7px 12px 6px;background:rgba(1,14,6,.78);border:1px solid var(--line);box-shadow:inset 0 0 18px rgba(57,255,122,.05);text-shadow:none;transition:opacity 1.2s ease}
 body.calm .seg{opacity:.85}
-.seg svg{display:block;height:clamp(40px,4vw,54px);width:auto;overflow:visible;filter:drop-shadow(0 0 3px rgba(57,255,122,.75)) drop-shadow(0 0 9px rgba(57,255,122,.3))}
+.seg svg{display:block;height:clamp(15px,1.25vw,19px);width:auto;overflow:visible;filter:drop-shadow(0 0 3px rgba(57,255,122,.75)) drop-shadow(0 0 9px rgba(57,255,122,.3))}
 .seg svg.s{height:clamp(26px,2.6vw,34px)}
 .seg .d{fill:rgba(57,255,122,.07)}
 .seg .d.on{fill:#9dffbb}
-.seg svg.c{height:clamp(40px,4vw,54px)}
+.seg svg.c{height:clamp(15px,1.25vw,19px)}
+.seg .wc{display:grid;grid-template-columns:auto auto;column-gap:6px;row-gap:3px;align-items:end}.seg .cn{grid-column:1/-1;font:13px/1 "VT323",monospace;letter-spacing:.08em;color:var(--dim)}.seg .dg{display:flex;gap:2px;align-items:flex-end}.seg .dy{font:12px/1 "VT323",monospace;color:rgba(63,174,104,.6)}.seg .wc.nt .dg{opacity:.62}
+@media(max-width:600px){.seg{gap:9px;padding:6px 8px}.seg .dy{display:none}.seg .cn{font-size:11px}}
 .seg svg.c.s{height:clamp(26px,2.6vw,34px)}
 .seg .lab{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;margin-left:4px;font:15px/1 "VT323",monospace;color:var(--dim)}
 .seg .lab b{font-weight:400;color:rgba(63,174,104,.6)}
@@ -209,7 +211,7 @@ body.brief .head{opacity:.35}
 #tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(214,160,60,.88);color:#1a1205;font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid #ffd58a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 #tag.on{display:block}
 #tag::before{content:"";position:absolute;left:-16px;bottom:10px;border:8px solid transparent;border-right-color:rgba(214,160,60,.88)}
-body.satv #recon{display:none}
+body.satv #recon,body.digest #recon{display:none}
 .head{transition:opacity .25s}body.satv .head,body.chan .head{opacity:0}
 #bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(1.25) blur(.6px)}
 #bars::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
@@ -415,8 +417,8 @@ const CLOUD=(()=>{
     if(!box||t-last>(reduce?2000:140)){last=t;render(t,nightFn)}
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=.85;ctx.drawImage(oc,box[0],box[1],box[2],box[2]);ctx.restore();
   }
-  let on=true;try{on=localStorage.getItem('ng_clouds')!=='0'}catch(e){}
-  return{draw,get on(){return on},set on(v){on=v;try{localStorage.setItem('ng_clouds',v?'1':'0')}catch(e){}}};
+  let on=false;try{on=localStorage.getItem('ng_clouds2')==='1'}catch(e){}
+  return{draw,get on(){return on},set on(v){on=v;try{localStorage.setItem('ng_clouds2',v?'1':'0')}catch(e){}}};
 })();
 
 /* ---------- 地点の現在の天気（weather.json / Open-Meteo） ---------- */
@@ -533,31 +535,36 @@ function frame(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale(R*zoom);
   proj.rotate(rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
+  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
   requestAnimationFrame(frame);
 }
 
-const clockEl=$('clock'),digits=[];
-{
-  /* 5×7ドットの数字。1文字＝35個の四角いドット */
-  const cell=(x,y)=>`<rect class="d" x="${x+.1}" y="${y+.1}" width=".8" height=".8"/>`;
-  const digit=cls=>{let r='';for(let y=0;y<7;y++)for(let x=0;x<5;x++)r+=cell(x,y);return`<svg class="${cls}" viewBox="0 0 5 7" aria-hidden="true">${r}</svg>`};
-  const colon=cls=>`<svg class="c ${cls}" viewBox="0 0 1 7" aria-hidden="true"><rect class="d on" x=".1" y="2.1" width=".8" height=".8"/><rect class="d on" x=".1" y="4.1" width=".8" height=".8"/></svg>`;
-  const off=-new Date().getTimezoneOffset(),tzl=off===540?'JST':off===0?'UTC':`UTC${off>0?'+':'-'}${Math.floor(Math.abs(off)/60)}${Math.abs(off)%60?':'+Math.abs(off)%60:''}`;
-  let html='';
-  for(let i=0;i<6;i++){if(i===2)html+=colon('');if(i===4)html+=colon('s');html+=digit(i>=4?'s':'')}
-  clockEl.innerHTML=html+'<span class="lab"><span class="tz"></span><b>LOCAL</b></span>';
-  clockEl.querySelector('.tz').textContent=tzl;
-  clockEl.querySelectorAll('svg:not(.c)').forEach(v=>digits.push([...v.querySelectorAll('.d')]));
-}
+const clockEl=$('clock');
 const FONT57=['01110100011001110101110011000101110','00100011000010000100001000010001110','01110100010000100010001000100011111','11111000100010000010000011000101110','00010001100101010010111110001000010','11111100001111000001000011000101110','00110010001000011110100011000101110','11111000010001000100010000100001000','01110100011000101110100011000101110','01110100011000101111000010001001100'];
+/* 世界都市の時刻（5×7ドット・小さめ） */
+const CLOCKS=[['TOKYO','Asia/Tokyo'],['SINGAPORE','Asia/Singapore'],['LONDON','Europe/London'],['NEW YORK','America/New_York']];
+const clk=[];
+{
+  const cell=(x,y)=>`<rect class="d" x="${x+.1}" y="${y+.1}" width=".8" height=".8"/>`;
+  const digit=()=>{let r='';for(let y=0;y<7;y++)for(let x=0;x<5;x++)r+=cell(x,y);return`<svg viewBox="0 0 5 7" aria-hidden="true">${r}</svg>`};
+  const colon=`<svg class="c" viewBox="0 0 1 7" aria-hidden="true"><rect class="d on" x=".1" y="2.1" width=".8" height=".8"/><rect class="d on" x=".1" y="4.1" width=".8" height=".8"/></svg>`;
+  clockEl.innerHTML=CLOCKS.map(([n])=>`<div class="wc"><span class="cn">${n}</span><span class="dg">${digit()}${digit()}${colon}${digit()}${digit()}</span><span class="dy"></span></div>`).join('');
+  clockEl.querySelectorAll('.wc').forEach((el,i)=>clk.push({el,tz:CLOCKS[i][1],dg:[...el.querySelectorAll('svg:not(.c)')].map(v=>[...v.querySelectorAll('.d')]),dy:el.querySelector('.dy'),last:''}));
+}
 let lastClock='';
 function tick(){
-  const d=new Date(),p=n=>String(n).padStart(2,'0'),str=p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
-  if(str===lastClock)return;
-  for(let i=0;i<6;i++)if(str[i]!==lastClock[i]){const g=FONT57[+str[i]];digits[i].forEach((r,k)=>r.classList.toggle('on',g[k]==='1'))}
-  lastClock=str;clockEl.setAttribute('aria-label',`現在時刻 ${str.slice(0,2)}時${str.slice(2,4)}分`);
+  const d=new Date();
+  for(const c of clk){
+    let hh='00',mm='00',wd='';
+    try{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:c.tz,hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(d);
+      for(const p of parts){if(p.type==='hour')hh=p.value;if(p.type==='minute')mm=p.value;if(p.type==='weekday')wd=p.value.toUpperCase()}}catch(e){}
+    const str=hh+mm;if(str===c.last)continue;
+    for(let i=0;i<4;i++)if(str[i]!==c.last[i]){const g=FONT57[+str[i]]||FONT57[0];c.dg[i].forEach((r,k)=>r.classList.toggle('on',g[k]==='1'))}
+    c.last=str;c.dy.textContent=wd;c.el.classList.toggle('nt',+hh<6||+hh>=19);
+  }
+  const p=n=>String(n).padStart(2,'0');lastClock=p(d.getHours())+p(d.getMinutes());
+  clockEl.setAttribute('aria-label','世界時計 '+clk.map((c,i)=>`${CLOCKS[i][0]} ${c.last.slice(0,2)}:${c.last.slice(2)}`).join('、'));
 }
 tick();setInterval(tick,200);
 const T0=Date.now();
@@ -690,6 +697,8 @@ function parkRows(s,full){
   return rows;
 }
 function dossierRows(s,full){
+  if(s.c.quake)return QUAKE.rows(s);
+  if(s.c.digest)return DIGEST.rows(s);
   if(s.c.news)return newsRows(s,full);
   if(s.c.park)return parkRows(s,full);
   const w=s.w,c=s.c,m=mag(w),bars=Math.max(1,Math.round(m*10)),pl=B.place||{name:c.name,how:'est'};
@@ -728,25 +737,27 @@ function startBrief(s,manual){
   const t=performance.now();
   restoreSlot();
   B.slot=s;B.manual=!!manual;B.phase='slew';B.t0=t;
+  if(s.c.special){B.place=s.c.place;B.homeP=null;B.trans=null;B.transDone=true}else{
   B.place=resolvePlace(s.c,s.w);B.homeP=s.p;s.p=B.place.p;
   B.trans=null;B.transDone=false;const tslot=s;prepTrans(s).then(o=>{if(B.slot===tslot){B.trans=o;B.transDone=true}}).catch(()=>{B.transDone=true});
   s.out=false;s.swap=t+6e4;
-  recent.push(s.c.code);if(recent.length>7)recent.shift();
+  recent.push(s.c.code);if(recent.length>7)recent.shift();}
   /* 一周（ブリーフィング可能な地点をひと通り回った）ごとにカラーバー */
   if(!B.seen)B.seen=new Set();
   const pool=slots.filter(x=>x.w&&!(x.c.park&&!x.w.open)).map(x=>x.c.code);
-  B.full=!manual&&B.seen.size>0&&pool.length>0&&pool.every(c=>B.seen.has(c));
+  B.full=!manual&&!s.c.special&&B.seen.size>0&&pool.length>0&&pool.every(c=>B.seen.has(c));
   if(B.full)B.seen.clear();
-  if(!manual)B.seen.add(s.c.code);
+  if(s.c.special)B.full=true;else if(!manual)B.seen.add(s.c.code);
+  if(s.c.quake)AC.channel('PORT 3 * SEISMIC',true);
   B.from=rot.slice();
   const mob=W<600,dx=!mob&&W>900?16:0,dy=mob?32:0;
   let lon=-(s.p[0]+dx);while(lon-B.from[0]>180)lon-=360;while(lon-B.from[0]<-180)lon+=360;
   B.to=[lon,Math.max(-60,Math.min(60,-(s.p[1]*.85+dy)))];
   const ang=Math.hypot(lon-B.from[0],B.to[1]-B.from[1]);
   B.dur=reduce?1:Math.min(3600,1300+ang*14);
-  zoomTo=W<600?1.05:1.24;
+  zoomTo=s.c.digest?.92:s.c.quake?1.1:W<600?1.05:1.24;
   ds.classList.remove('on');dsLinks.classList.remove('on');
-  document.body.classList.add('brief');
+  document.body.classList.add('brief');document.body.classList.toggle('digest',!!s.c.digest);
   if(B.dur>1200)SND.fx.slew();
 }
 /* 検索ワード版のサマリー：プロフィール→ニュース見出し→ニュース抜粋の順。何もなければその旨を出す */
@@ -759,6 +770,8 @@ function summaryOf(s){
   return'関連情報は未受信（クリックでGoogle検索へ）';
 }
 function narration(s){
+  if(s.c.quake)return QUAKE.say(s);
+  if(s.c.digest)return DIGEST.say(s);
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
   const wx=WX.get(s.p),wj=wx?`現地は${wx.ja}、${Math.round(wx.t)}℃。`:'';
   if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`:`${w.t}は現在閉園中。${wj}`}
@@ -768,7 +781,7 @@ function narration(s){
   const sm=(w.p||w.n&&w.n[0])?summaryOf(s).split('\n')[0]:'';
   return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+(sm.length>70?sm.slice(0,69)+'…':sm):''}`;
 }
-function tagLines(s){return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
+function tagLines(s){if(s.c.quake)return QUAKE.tag(s);return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
 function tagLines0(s){
   const w=s.w,c=s.c,d=new Date(),p=n=>String(n).padStart(2,'0');
   const date=`DATE:${p(d.getUTCHours())}${p(d.getUTCMinutes())}hrs ${MON[d.getUTCMonth()].charAt(0)+MON[d.getUTCMonth()].slice(1).toLowerCase()}${d.getUTCDate()} ${d.getUTCFullYear()}`;
@@ -782,12 +795,12 @@ function showDossier(){
   $('dsId').textContent=`BRIEF ${String(intercept).padStart(3,'0')}${B.manual?' // DETAIL':''}`;
   $('dsDtg').textContent=`DTG ${dtg(new Date())} // SECTOR ${s.c.rc||s.c.code}`;
   B.rows=dossierRows(s,B.manual);
-  const wx=WX.get(s.p);
+  const wx=s.c.special?null:WX.get(s.p);
   if(wx)B.rows.splice(Math.min(2,B.rows.length),0,['WEATHER',`${wx.ja}　${wx.t.toFixed(1)}℃${wx.h!=null?`　湿度${wx.h}%`:''}${wx.w!=null?`　風${(+wx.w).toFixed(1)}m/s`:''}\n［現在・Open-Meteo.com］`]);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
   const L=[];
-  if(!B.manual){dsLinks.innerHTML='<span class="hint">ワードをクリックすると詳細とリンクを表示</span>'}else{
+  if(s.c.special){dsLinks.innerHTML=(s.w.links||[]).map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}else if(!B.manual){dsLinks.innerHTML='<span class="hint">ワードをクリックすると詳細とリンクを表示</span>'}else{
   (s.w.n||[]).forEach((x,i)=>L.push([x.u,`ニュース${i+1}を開く${x.src?`（${x.src}）`:''}`]));
   if(s.w.p&&s.w.p.u)L.push([s.w.p.u,'Wikipediaを開く']);
   if(s.w.qt)L.push([s.w.qt,'Queue-Timesでこのパークを見る']);
@@ -844,6 +857,7 @@ function abortBrief(wait){
 }
 function stepBrief(t,dt){
   if(B.phase==='idle'){
+    const sp=SPECIAL.take();if(sp){startBrief(sp,false);return}
     if(briefOn&&!drag&&t>B.next&&t>resumeAt)startBrief(pickTarget(),false);
     return;
   }
@@ -855,12 +869,12 @@ function stepBrief(t,dt){
     if(k>=1){B.phase='lock';B.t0=t;AC.readout(s,s.c.rc||s.c.code)}
   }else if(B.phase==='lock'){
     const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
-    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel('PORT 2 * SATCAM',B.full)}
+    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel(s.c.digest?'PORT 1 * HOURLY DIGEST':s.c.quake?'PORT 2 * SATCAM // SEISMIC':'PORT 2 * SATCAM',B.full)}
   }else if(B.phase==='switch'){
-    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;SAT.show(s,s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(!s.w.sens)SND.fx.ping()}
+    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.digest)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
-    else if(t-B.hold>(B.manual?22000:Math.min(13000,7500+B.total*25)))endBrief();
+    else if(t-B.hold>(B.manual?22000:s.c.special?16000:Math.min(13000,7500+B.total*25)))endBrief();
   }else if(B.phase==='out'){
     if(t-B.t0>900){B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
   }
@@ -1017,7 +1031,8 @@ if(FEED==='parks'){
   loadNews();setInterval(loadNews,5*60e3);
 }else{
   loadTrends();setInterval(loadTrends,5*60e3);
-  setTimeout(()=>{PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3)},0);
+  setTimeout(()=>{PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
+    const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 }
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
@@ -1120,6 +1135,99 @@ const PHOTO=(()=>{
   function hide(){seq++;timers.forEach(clearTimeout);timers=[];clearTimeout(altT);figs.forEach(F=>F.f.classList.remove('on'))}
   return{load,show,hide};
 })();
+/* ---------- 特別ブリーフィングの受付（地震・定時報告） ---------- */
+const SPECIAL=(()=>{const q=[];return{push(s,front){if(front)q.unshift(s);else q.push(s)},take(){return q.shift()||null},get size(){return q.length}}})();
+function specialSlot(code,c,w,p,place){return{c:Object.assign({code,special:true,a:[p],w:[],place:{name:place,p,how:'match'}},c),w,p,al:1,pulse:0}}
+
+/* ---------- 地震速報（USGS。M5.0以上、日本付近はM4.0以上で割り込み） ---------- */
+const QUAKE=(()=>{
+  const URL='https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson';
+  let seen=new Set(),first=true,recent=[],alertAt=0;
+  const jp=(lon,lat)=>lon>122&&lon<154&&lat>24&&lat<46;
+  const big=e=>e.mag>=5||(e.mag>=4&&jp(e.lon,e.lat));
+  function parse(f){const p=f.properties||{},g=(f.geometry||{}).coordinates||[];
+    return{id:String(f.id||''),mag:+p.mag,place:String(p.place||'').slice(0,90),time:+p.time,lon:+g[0],lat:+g[1],depth:+g[2],url:typeof p.url==='string'&&okUrl(p.url)?p.url:'https://earthquake.usgs.gov/',tsunami:+p.tsunami===1,alert:typeof p.alert==='string'?p.alert:''}}
+  async function poll(){
+    try{const r=await fetch(URL,{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+      const ev=(j.features||[]).map(parse).filter(e=>isFinite(e.mag)&&isFinite(e.lon)&&isFinite(e.lat));
+      recent=ev.filter(e=>Date.now()-e.time<864e5&&(e.mag>=4.5||(e.mag>=3.5&&jp(e.lon,e.lat)))).slice(0,60);
+      for(const e of ev){if(seen.has(e.id))continue;seen.add(e.id);
+        if(!first&&big(e)&&Date.now()-e.time<45*6e4)alert(e)}
+      first=false;
+    }catch(e){}
+  }
+  function alert(e){
+    if(Date.now()-alertAt<90e3)return;alertAt=Date.now();
+    const s=specialSlot('QK',{quake:true,wide:true,name:'地震',rc:'SEISMIC'},{t:`M${e.mag.toFixed(1)}`,q:e,v:0,
+      links:[[e.url,'USGSの詳細を開く'],['https://www.jma.go.jp/bosai/map.html#contents=earthquake_map','気象庁の地震情報を開く']]},[e.lon,e.lat],placeJa(e.place));
+    SPECIAL.push(s,true);
+    if(B.phase!=='idle')abortBrief(0);
+  }
+  function placeJa(p){return p.replace(/^(\d+)\s*km\s+([NSEW]{1,3})\s+of\s+/i,(m,k,d)=>`${k}km ${d} / `)}
+  function rows(s){const e=s.w.q,lv=Math.max(1,Math.min(10,Math.round(e.mag)));
+    const at=new Date(e.time),ago=Math.max(1,Math.round((Date.now()-e.time)/6e4));
+    const jst=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(at);
+    const r=[['EVENT','地震（速報値）','big'],['MAGNITUDE',`${'▮'.repeat(lv)}${'▯'.repeat(10-lv)} M${e.mag.toFixed(1)}`],['LOCATION',e.place||'不明'],
+      ['DEPTH',isFinite(e.depth)?`${e.depth.toFixed(0)} km`:'不明'],['TIME',`${dtg(at)}（日本時間 ${jst}・${ago}分前）`],['COORD',`${dms(e.lat,'N','S')} ${dms(e.lon,'E','W')}`]];
+    if(e.tsunami)r.push(['TSUNAMI','USGSが津波に関する情報の対象としています。公式の津波情報を必ず確認してください。']);
+    r.push(['NOTE','USGSの自動速報値です。震度・津波などの公式情報は各国の気象機関（日本は気象庁）で確認してください。','prof']);
+    return r}
+  function say(s){const e=s.w.q;return`地震を検知。${e.place}、マグニチュード${e.mag.toFixed(1)}、深さ${isFinite(e.depth)?e.depth.toFixed(0)+'キロ':'不明'}。速報値。`}
+  function tag(s){const e=s.w.q,d=new Date(e.time),p=n=>String(n).padStart(2,'0');return[`EVENT:EARTHQUAKE M${e.mag.toFixed(1)}`,`TIME:${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z`,`DEPTH:${isFinite(e.depth)?e.depth.toFixed(0):'--'}km`]}
+  /* 地球儀上：過去24時間の地震を小さな輪で */
+  function draw(t){
+    if(!recent.length||SAT.on)return;const c=center();
+    ctx.save();ctx.lineWidth=1;
+    for(const e of recent){const p=[e.lon,e.lat];if(d3.geoDistance(p,c)>1.45)continue;const xy=proj(p);if(!xy)continue;
+      const age=(Date.now()-e.time)/864e5,r0=2+e.mag*1.6,ph=((t/1800)+e.lon*.01)%1;
+      ctx.strokeStyle=`rgba(255,196,92,${(.75-age*.5)*(1-ph)})`;ctx.beginPath();ctx.arc(xy[0],xy[1],r0+ph*r0*2.2,0,7);ctx.stroke();
+      ctx.fillStyle=`rgba(255,196,92,${.8-age*.5})`;ctx.fillRect(xy[0]-1.5,xy[1]-1.5,3,3);}
+    const s=B.slot;
+    if(s&&s.c.quake&&(B.phase==='lock'||B.phase==='slew')){const xy=proj(s.p);if(xy){ctx.strokeStyle='rgba(255,120,80,.9)';ctx.lineWidth=1.6;for(let k=0;k<3;k++){const ph=((t/900)+k/3)%1;ctx.globalAlpha=1-ph;ctx.beginPath();ctx.arc(xy[0],xy[1],8+ph*90,0,7);ctx.stroke()}}}
+    ctx.restore();
+  }
+  function test(){const e={id:'test',mag:6.2,place:'48 km SE of Hachinohe, Japan（テスト）',time:Date.now()-4*6e4,lon:141.9,lat:40.2,depth:38,url:'https://earthquake.usgs.gov/',tsunami:false};recent.push(e);alertAt=0;alert(e)}
+  return{poll,rows,say,tag,draw,test};
+})();
+
+/* ---------- 定時報告（毎時0分。過去1時間の動きをまとめて読み上げ） ---------- */
+const DIGEST=(()=>{
+  let lastH=-1,items=[];
+  function build(){
+    const now=Date.now(),list=[];
+    if(FEED==='parks'){for(const x of slots)if(x.w&&x.w.open&&x.w.waits&&x.w.waits[0])list.push({s:x,a:x.w.t,b:`${x.w.waits[0].name} ${x.w.waits[0].min}分`,v:x.w.waits[0].min})}
+    else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:x.w.head||x.w.t,b:`${x.c.name}・${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
+    else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:`${x.c.name}${age<=60?`・${Math.max(1,Math.round(age))}分前から`:''}`,v:w.v*(age<=60?3:1)})}}
+    list.sort((p,q)=>q.v-p.v);const seen=new Set();return list.filter(x=>{const k=String(x.a).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);
+  }
+  function make(){
+    items=build();if(!items.length)return null;
+    const top=items[0].s,d=new Date(),p=n=>String(n).padStart(2,'0');
+    const ttl=FEED==='parks'?'待ち時間 上位':FEED==='news'?'注目の報告':'過去1時間の急上昇';
+    return specialSlot('HR',{digest:true,name:'定時報告',rc:'HOURLY'},{t:`${p(d.getHours())}:00 定時報告`,ttl,v:0},top.p.slice(),'定時報告');
+  }
+  function rows(s){
+    const r=[['REPORT',`${s.w.t}`,'big'],['TOPIC',s.w.ttl]];
+    items.forEach((x,i)=>r.push([`#${i+1}`,`${String(x.a).slice(0,60)}\n${x.b}`]));
+    return r;
+  }
+  function say(s){
+    const cut=t=>{t=String(t);return t.length>32?t.slice(0,31)+'…':t};const a=items.slice(0,3).map(x=>`「${cut(x.a)}」`).join('、');
+    return FEED==='parks'?`定時報告。現在もっとも待ち時間が長いのは ${a}。`:FEED==='news'?`定時報告。この時間の主な報告は ${a}。`:`定時報告。過去1時間で急上昇した検索は ${a} など。`;
+  }
+  function mark(){items.forEach(x=>{x.s.pulse=1})}
+  function draw(t){
+    const s=B.slot;if(!s||!s.c.digest||B.phase!=='hold')return;const c=center();
+    ctx.save();ctx.strokeStyle='#ffd58a';ctx.fillStyle='#ffd58a';ctx.font='16px "VT323",monospace';ctx.textBaseline='middle';
+    items.forEach((x,i)=>{if(d3.geoDistance(x.s.p,c)>1.5)return;const xy=proj(x.s.p);if(!xy)return;const r=10+3*Math.sin(t/300+i);
+      ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(xy[0],xy[1],r,0,7);ctx.stroke();ctx.fillText(`#${i+1}`,xy[0]+r+4,xy[1]-r)});
+    ctx.restore();
+  }
+  function check(){const d=new Date();if(d.getMinutes()===0&&d.getHours()!==lastH&&slots.some(x=>x.w)){lastH=d.getHours();const sp=make();if(sp)SPECIAL.push(sp)}}
+  function test(){const sp=make();if(sp)SPECIAL.push(sp,true)}
+  return{rows,say,mark,draw,check,test};
+})();
+
 const SAT=(()=>{
   const el=$('sat'),tilesEl=$('satTiles'),cv=$('satCv'),cx=cv.getContext('2d'),tag=$('tag');
   let geo=null,loading=null,cur=null,t0=0,tagLines=[],projS=null,pathS=null,ok=0;
@@ -1136,8 +1244,8 @@ const SAT=(()=>{
     t0=performance.now();tagLines=lines;ok=0;
     const dpr2=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr2);cv.height=Math.round(H*dpr2);cv.dataset.dpr=dpr2;
     cur.aer=true;cur.err=0;cur.loaded=0;
-    tiles(s,true);
-    PHOTO.show(s,place);
+    tiles(s,!s.c.wide);
+    if(!s.c.special)PHOTO.show(s,place);
     el.classList.add('on');document.body.classList.add('satv');
     tag.classList.remove('on');tag.firstChild.textContent='';
   }
