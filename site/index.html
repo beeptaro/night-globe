@@ -106,12 +106,31 @@ body.calm .nixie{opacity:.85}
 #dossier .links a::before{content:"→ "}
 #dossier .links a:hover{background:var(--ph);color:var(--bg);text-shadow:none}
 #dossier .links a[hidden]{display:none}
+#dossier .recon{position:relative;height:172px;margin:8px 12px 0;overflow:hidden;background:#000;border:1px solid var(--line)}
+#dossier .tiles{position:absolute;inset:0;filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(4.5) brightness(1.15) contrast(1.25);opacity:0;transition:opacity .6s}
+#dossier .recon.ok .tiles{opacity:1}
+#dossier .tiles img{position:absolute;width:256px;height:256px;image-rendering:pixelated;max-width:none}
+#dossier .recon::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.35) 0 1px,transparent 1px 3px);pointer-events:none}
+#dossier .scan{position:absolute;left:0;right:0;height:2px;top:-4px;background:var(--hi);box-shadow:0 0 12px var(--ph);opacity:0;z-index:2}
+#dossier .recon.sweep .scan{animation:sweep 1.4s linear 1}
+@keyframes sweep{0%{top:-4px;opacity:1}95%{opacity:1}100%{top:100%;opacity:0}}
+#dossier .recon.sweep .tiles{animation:reveal 1.4s linear 1}
+@keyframes reveal{0%{clip-path:inset(0 0 100% 0)}100%{clip-path:inset(0 0 0 0)}}
+#dossier .rcx{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(var(--ph),var(--ph)) center/1px 26px no-repeat,linear-gradient(var(--ph),var(--ph)) center/26px 1px no-repeat}
+#dossier .rcx::before{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:1px solid rgba(57,255,122,.7);border-radius:50%}
+#dossier .rl{position:absolute;z-index:3;font:15px/1 "VT323",monospace;color:var(--hi);background:rgba(0,0,0,.55);padding:2px 4px}
+#dossier .tl{left:4px;top:4px}#dossier .tr{right:4px;top:4px}#dossier .bl{left:4px;bottom:4px;display:flex;align-items:center;gap:5px}#dossier .br{right:4px;bottom:4px;color:var(--dim);font-size:13px}
+#dossier .bl i{display:block;height:5px;border:1px solid var(--hi);border-top:0}
+#dossier .rcmsg{position:absolute;inset:0;display:grid;place-items:center;z-index:2;font:20px "VT323",monospace;color:var(--dim)}
+#dossier .recon.ok .rcmsg{display:none}
 body.brief .head{opacity:.35}
-@media(max-width:600px){#dossier dd.big{font-size:19px}#dossier{max-height:44%;font-size:13px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
+@media(max-width:600px){#dossier .recon{height:112px}#dossier .br{display:none}#dossier dd.big{font-size:19px}#dossier{max-height:44%;font-size:13px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
 </style>
 <aside id="dossier" aria-live="polite" aria-label="調査ファイル">
 <div class="dh"><b id="dsId">INTERCEPT 001</b><span class="rec">● REC</span></div>
 <div class="dsub" id="dsDtg"></div>
+<div class="recon" id="recon" aria-label="衛星夜間画像"><div class="tiles" id="rcTiles"></div><div class="scan"></div><div class="rcx"></div>
+<span class="rl tl">SAT RECON // VIIRS DNB</span><span class="rl tr" id="rcCoord"></span><span class="rl bl"><i id="rcBar"></i><b id="rcKm"></b></span><span class="rl br">NASA GIBS · Black Marble 2016</span><span class="rcmsg" id="rcMsg"></span></div>
 <dl id="dsBody"></dl>
 <div class="links" id="dsLinks"></div>
 </aside>
@@ -132,7 +151,7 @@ body.brief .head{opacity:.35}
 <aside id="info" aria-label="ワード一覧">
 <button id="bClose">[ 閉じる ]</button>
 <h2>受信中のワード</h2>
-<p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。</p>
+<p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
 <div id="list"></div>
 </aside>
 
@@ -454,7 +473,43 @@ function showDossier(){
   L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),'Googleで検索する']);
   dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
   ds.scrollTop=0;
+  recon(s.p);
   ds.classList.add('on');
+}
+/* 衛星夜間画像（NASA GIBS / VIIRS Black Marble）。読めなければ次の候補へ */
+const GIBS=[
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/all/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png',
+  'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/2012-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpg'
+];
+let gibsIdx=0,reconSeq=0;
+function recon(p){
+  const box=$('recon'),tiles=$('rcTiles'),seq=++reconSeq;
+  box.classList.remove('ok','sweep');tiles.innerHTML='';
+  $('rcMsg').textContent='ACQUIRING IMAGERY…';
+  $('rcCoord').textContent=`${p[1].toFixed(2)}, ${p[0].toFixed(2)}`;
+  const z=8,S2=1.5,ts=256*S2,n=2**z;
+  const lat=Math.max(-85,Math.min(85,p[1]))*DEG;
+  const px=(p[0]+180)/360*n*256,py=(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n*256;
+  const bw=box.clientWidth||360,bh=box.clientHeight||170;
+  const cx=Math.floor(px/256),cy=Math.floor(py/256),rx=Math.ceil(bw/ts/2)+1,ry=Math.ceil(bh/ts/2)+1;
+  const mpp=156543.034*Math.cos(lat)/n/S2;
+  let km=[1,2,5,10,20,50].find(k=>k*1000/mpp>=50)||50;
+  $('rcBar').style.width=Math.round(km*1000/mpp)+'px';$('rcKm').textContent=km+' KM';
+  const tpl=GIBS[gibsIdx];let ok=0,bad=0,total=0;
+  const fail=()=>{if(seq!==reconSeq)return;if(gibsIdx<GIBS.length-1){gibsIdx++;recon(p)}else $('rcMsg').textContent='NO SIGNAL — 衛星画像を取得できません'};
+  for(let dy=-ry;dy<=ry;dy++)for(let dx=-rx;dx<=rx;dx++){
+    const tx=((cx+dx)%n+n)%n,ty=cy+dy;if(ty<0||ty>=n)continue;
+    const im=new Image();total++;
+    im.decoding='async';im.alt='';
+    im.style.left=Math.round(bw/2+((cx+dx)*256-px)*S2)+'px';im.style.top=Math.round(bh/2+(ty*256-py)*S2)+'px';
+    im.style.width=im.style.height=ts+'px';
+    im.onload=()=>{if(seq!==reconSeq)return;ok++;if(ok===1){box.classList.add('ok');if(!reduce)box.classList.add('sweep')}};
+    im.onerror=()=>{if(seq!==reconSeq)return;bad++;if(bad===total&&!ok)fail()};
+    im.src=tpl.replace('{z}',z).replace('{y}',ty).replace('{x}',tx);
+    tiles.appendChild(im);
+  }
 }
 function renderTyped(){
   let left=Math.floor(B.typed);const dds=dsBody.querySelectorAll('dd');
