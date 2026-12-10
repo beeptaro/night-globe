@@ -23,7 +23,7 @@ from pathlib import Path
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 RETRY_MISS = 7 * 86400
-VER = 7
+VER = 8
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
@@ -203,7 +203,7 @@ def main():
             for k, t in items:
                 if k in ("g:東京", "g:ロンドン", "g:ニューヨーク"):
                     pg = pages.get(t) or {}
-                    print(f"  [debug] {k} {lang}:{t} -> {pg.get('title')} img={pg.get('pageimage')} th={bool(pg.get('thumbnail'))} co={pg.get('coordinates')} pp={pg.get('pageprops')} miss={pg.get('missing')} n={len(pages)}")
+                    print(f"  [debug] {k} {lang}:{t} -> {pg.get('title')} img={pg.get('pageimage')} th={bool(pg.get('thumbnail'))} co={pg.get('coordinates')} pp={pg.get('pageprops')} miss={pg.get('missing')} n={len(pages)} th={pg.get('thumbnail')} near={todo[k][1]} pick={pick(pg, todo[k][1]) is not None}")
                 hit = pick(pages.get(t), todo[k][1])
                 if hit:
                     chosen[k] = (lang, hit[0], hit[1])
