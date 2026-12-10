@@ -89,7 +89,8 @@ def park_status(pid, tz):
     for land in d.get("lands") or []:
         rides += land.get("rides") or []
     open_rides = [r for r in rides if r.get("is_open")]
-    top = sorted(open_rides, key=lambda r: -(r.get("wait_time") or 0))[:3]
+    top = sorted(open_rides, key=lambda r: -(r.get("wait_time") or 0))[:5]
+    waits_now = [int(r.get("wait_time") or 0) for r in open_rides if (r.get("wait_time") or 0) > 0]
     last = max((r.get("last_updated") or "" for r in rides), default="")
     fresh = False
     try:
@@ -104,6 +105,7 @@ def park_status(pid, tz):
     return {
         "open": is_open,
         "rides_open": len(open_rides), "rides_total": len(rides),
+        "avg_wait": round(sum(waits_now) / len(waits_now)) if waits_now else 0,
         "waits": [{"name": str(r.get("name", ""))[:60], "min": int(r.get("wait_time") or 0)} for r in top],
         "qt_updated": last,
     }
@@ -205,7 +207,7 @@ def main():
         old = prev_parks.get(pid, {})
         p = {"id": pid, "resort": resort, "name": ja, "cc": cc, "lat": lat, "lon": lon, "tz": tz,
              "qt": QT_PAGE.format(id=pid)}
-        for k in ("open", "rides_open", "rides_total", "waits", "qt_updated", "status_at", "p"):
+        for k in ("open", "rides_open", "rides_total", "avg_wait", "waits", "qt_updated", "status_at", "p"):
             if k in old:
                 p[k] = old[k]
         if not a.offline:

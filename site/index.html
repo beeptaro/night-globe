@@ -118,6 +118,7 @@ body.calm .seg{opacity:.85}
 #dossier dd.big{font-size:22px;line-height:1.3;text-shadow:0 0 10px rgba(57,255,122,.7)}
 #dossier dd.hl{font:17px/1.45 "DotGothic16",monospace;color:var(--hi);text-shadow:0 0 8px rgba(57,255,122,.55)}
 #dossier dd.sens{color:#e8f5ec}
+#dossier dd.wait{font:15px/1.5 "VT323","DotGothic16",monospace;white-space:pre-wrap;color:#ffc98a;text-shadow:0 0 6px rgba(255,138,42,.45)}
 #dossier .links{display:flex;flex-direction:column;padding:2px 12px 10px;opacity:0;transition:opacity .4s}
 #dossier .links.on{opacity:1}
 #dossier .links a{color:var(--ph);text-decoration:none;padding:5px 0;overflow-wrap:anywhere}
@@ -514,10 +515,14 @@ function parkRows(s,full){
   const rows=[
     ['SUBJECT',w.t,'big'],
     ['RESORT',`${c.name}（${regionJa(c.cc)||c.cc}）`],
-    ['STATUS',w.open?`運営中・稼働アトラクション ${w.ro}/${w.rt}`:'閉園中'],
+    ['STATUS',w.open?`運営中・稼働アトラクション ${w.ro}/${w.rt}${w.avg?`\n平均待ち時間 ${w.avg}分`:''}`:'閉園中'],
     ['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`],
   ];
   const ns=w.n||[];
+  if(w.open&&w.waits.length){
+    const mx=Math.max(60,...w.waits.map(x=>x.min)),list=w.waits.slice(0,full?5:3);
+    rows.push(['WAIT',list.map(x=>{const b=Math.max(1,Math.round(x.min/mx*8));return`${'▮'.repeat(b)}${'▯'.repeat(8-b)} ${String(x.min).padStart(3,' ')}分  ${x.name}`}).join('\n'),'wait']);
+  }
   if(!full){rows.push(['NEWS',ns.length?`${ns[0].t}／${ns[0].src}${ns[0].s?'（'+ago(ns[0].s)+'）':''}`:'最近のニュースは受信していません','prof']);return rows}
   if(w.p)rows.push(['PROFILE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`:'\n［Wikipedia］'),'prof']);
   if(ns.length)rows.push(['NEWS',ns.map(x=>`・${x.t}／${x.src}${x.s?'（'+ago(x.s)+'）':''}`).join('\n')]);
@@ -765,7 +770,7 @@ async function loadNews(){
   liveText();
 }
 function renderParkList(){
-  $('list').innerHTML=slots.map(s=>`<div class="row"><b>${esc(s.w.open?'運営中':'閉園中')}</b><span>${esc(s.w.t)}（${esc(s.c.name)}）${s.w.n&&s.w.n[0]?'<br><i>'+esc(s.w.n[0].t)+'</i>':''}</span></div>`).join('')||'<p class="note">まだ受信していません。</p>';
+  $('list').innerHTML=slots.map(s=>`<div class="row"><b>${esc(s.w.open?'運営中':'閉園中')}</b><span>${esc(s.w.t)}（${esc(s.c.name)}）${s.w.open&&s.w.waits[0]?` <i>最長 ${s.w.waits[0].min}分・${esc(s.w.waits[0].name)}</i>`:''}${s.w.n&&s.w.n[0]?'<br><i>'+esc(s.w.n[0].t)+'</i>':''}</span></div>`).join('')||'<p class="note">まだ受信していません。</p>';
 }
 async function loadParks(){
   try{
@@ -779,7 +784,7 @@ async function loadParks(){
       if(!p||!isFinite(p.lat)||!isFinite(p.lon)||typeof p.name!=='string')continue;
       const rs=news[p.resort]||{name:'',n:[]};
       const c={code:'P'+(+p.id||0),rc:String(p.resort||'').slice(0,6),name:rs.name,cc:String(p.cc||'').slice(0,2),tz:typeof p.tz==='string'?p.tz:null,a:[[+p.lon,+p.lat]],w:[],park:true};
-      const w={t:p.name.slice(0,40),open:!!p.open,ro:+p.rides_open||0,rt:+p.rides_total||0,n:rs.n,s:rs.n[0]?rs.n[0].s:null,p:profOf(p.p),qt:okUrl(p.qt)?p.qt:'',v:p.open?2600:600};
+      const w={t:p.name.slice(0,40),open:!!p.open,ro:+p.rides_open||0,rt:+p.rides_total||0,avg:+p.avg_wait||0,waits:(Array.isArray(p.waits)?p.waits:[]).filter(x=>x&&typeof x.name==='string'&&isFinite(x.min)&&x.min>0).slice(0,5).map(x=>({name:x.name.slice(0,60),min:Math.round(+x.min)})),n:rs.n,s:rs.n[0]?rs.n[0].s:null,p:profOf(p.p),qt:okUrl(p.qt)?p.qt:'',v:p.open?2600:600};
       c.w=[w];
       const old=slots.find(o=>o.c.code===c.code);
       next.push({c,p:[+p.lon,+p.lat],w,al:old?old.al:0,vis:1,out:false,swap:Infinity,pulse:0});
@@ -800,7 +805,7 @@ if(FEED==='parks'){
   $('bFeed').textContent='FEED: テーマパーク';
   $('credit').hidden=false;
   document.querySelector('#info h2').textContent='監視中のパーク';
-  document.querySelector('#info .note').textContent='開園状況：Queue-Times.com のデータで、稼働中のアトラクションが3つ以上あるパークを「運営中」としています（約10分ごとに更新）。ニュース：Googleニュースの検索結果から、各リゾートに関する見出しを集めています（日本語の記事を優先、約30分ごとに更新）。パークの説明はWikipediaの要約です。';
+  document.querySelector('#info .note').textContent='開園状況と待ち時間：Queue-Times.com のデータです（約10分ごとに更新）。稼働中のアトラクションの割合・現地時刻・データの新しさから「運営中」を判定し、待ち時間は運営中のパークだけ、長い順に表示しています。ニュース：Googleニュースの検索結果から、各リゾートに関する見出しを集めています（日本語の記事を優先、約30分ごとに更新）。パークの説明はWikipediaの要約です。';
   loadParks();setInterval(loadParks,5*60e3);
 }else if(FEED==='news'){
   document.title='世界ニュース・ブリーフィング';
