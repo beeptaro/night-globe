@@ -180,6 +180,8 @@ body.brief .head{opacity:.35}
 #sat{position:fixed;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none;transition:opacity .15s}
 #sat.on{opacity:1}
 #satTiles{position:absolute;inset:0;filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(4.5) brightness(1.05) contrast(1.2)}
+#satTiles.aer{filter:grayscale(.55) sepia(.35) hue-rotate(65deg) saturate(1.5) brightness(1.05) contrast(1.12)}
+#satCredit{position:absolute;right:22px;top:22px;z-index:2;max-width:calc(100% - 44px);font:12px/1.3 "VT323",monospace;color:#d6ffe1;background:rgba(0,0,0,.55);padding:2px 6px;text-align:right;pointer-events:auto}#satCredit a{color:inherit}
 #satTiles img{position:absolute;max-width:none;image-rendering:pixelated}
 #satCv{position:absolute;inset:0;width:100%;height:100%}
 #tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(214,160,60,.88);color:#1a1205;font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid #ffd58a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
@@ -190,6 +192,8 @@ body.satv #recon{display:none}
 #bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(1.25) blur(.6px)}
 #bars::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
 #bars.on{display:block;animation:vhs .09s steps(2) infinite}
+#bars.cut{background:repeating-linear-gradient(to bottom,rgba(180,255,200,.16) 0 1px,rgba(0,0,0,.55) 1px 3px,rgba(120,255,160,.08) 3px 7px);filter:none}
+#osd.mini{font-size:clamp(22px,2.2vw,32px);top:auto;bottom:clamp(170px,22vh,230px);left:28px;text-shadow:0 0 6px rgba(57,255,122,.8)}
 @keyframes vhs{0%{transform:translate(0,0)}50%{transform:translate(-7px,2px) skewX(-1.5deg)}}
 #osd{position:fixed;z-index:7;left:6%;top:8%;display:none;pointer-events:none;font:clamp(44px,7vw,108px)/1 "VT323",monospace;color:#39ff7a;letter-spacing:.01em;text-shadow:0 0 10px rgba(57,255,122,.85),4px 0 rgba(255,0,190,.35),-4px 0 rgba(0,210,255,.35)}
 #osd.on{display:block}
@@ -201,9 +205,9 @@ body.satv #recon{display:none}
 #boot.on{display:block}
 #boot pre{position:absolute;left:8%;top:12%;margin:0;font:clamp(20px,2.4vw,30px)/1.45 "VT323",monospace;color:var(--ph);text-shadow:0 0 8px rgba(57,255,122,.7)}
 #boot p{position:absolute;right:6%;bottom:6%;margin:0;font:16px "VT323",monospace;color:var(--dim)}
-@media(max-width:600px){#sub{bottom:118px}#tag{font-size:15px;min-width:0;max-width:calc(100vw - 40px);white-space:pre-wrap}}
+@media(max-width:600px){body.satv #sub{bottom:168px}#satCredit{top:auto;bottom:96px;left:22px;right:22px;text-align:left;font-size:11px}#sub{bottom:118px}#tag{font-size:15px;min-width:0;max-width:calc(100vw - 40px);white-space:pre-wrap}}
 </style>
-<div id="sat" aria-hidden="true"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div></div>
+<div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
 <div id="crt"></div>
 <div id="bars" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
@@ -613,9 +617,7 @@ function dossierRows(s,full){
     ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago+'急上昇':''}`],
   ];
   if(!full){
-    let sum=w.p?firstSentence(w.p.x,90):w.n&&w.n[0]?(w.n[0].t+(w.n[0].src?`／${w.n[0].src}`:'')):'';
-    if(T.sum)sum=firstSentence(T.sum,90)+(!w.p&&w.n[0].src?`／${w.n[0].src}`:'')+'\n［自動翻訳］';
-    if(sum)rows.push(['SUMMARY',sum,'prof']);
+    rows.push(['SUMMARY',summaryOf(s),'prof']);
     return rows;
   }
   rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`]);
@@ -646,6 +648,12 @@ function startBrief(s,manual){
   B.trans=null;B.transDone=false;const tslot=s;prepTrans(s).then(o=>{if(B.slot===tslot){B.trans=o;B.transDone=true}}).catch(()=>{B.transDone=true});
   s.out=false;s.swap=t+6e4;
   recent.push(s.c.code);if(recent.length>7)recent.shift();
+  /* 一周（ブリーフィング可能な地点をひと通り回った）ごとにカラーバー */
+  if(!B.seen)B.seen=new Set();
+  const pool=slots.filter(x=>x.w&&!(x.c.park&&!x.w.open)).map(x=>x.c.code);
+  B.full=!manual&&B.seen.size>0&&pool.length>0&&pool.every(c=>B.seen.has(c));
+  if(B.full)B.seen.clear();
+  if(!manual)B.seen.add(s.c.code);
   B.from=rot.slice();
   const mob=W<600,dx=!mob&&W>900?16:0,dy=mob?32:0;
   let lon=-(s.p[0]+dx);while(lon-B.from[0]>180)lon-=360;while(lon-B.from[0]<-180)lon+=360;
@@ -657,13 +665,23 @@ function startBrief(s,manual){
   document.body.classList.add('brief');
   if(B.dur>1200)SND.fx.slew();
 }
+/* 検索ワード版のサマリー：プロフィール→ニュース見出し→ニュース抜粋の順。何もなければその旨を出す */
+function summaryOf(s){
+  const w=s.w,T=(B.slot===s&&B.trans)||{},n0=w.n&&w.n[0];
+  if(T.sum)return firstSentence(T.sum,90)+(!w.p&&n0&&n0.src?`／${n0.src}`:'')+'\n［自動翻訳］';
+  if(w.p&&w.p.x)return firstSentence(w.p.x,90);
+  if(n0&&n0.t)return n0.t+(n0.src?`／${n0.src}`:'');
+  if(n0&&n0.sn)return firstSentence(n0.sn,90);
+  return'関連情報は未受信（クリックでGoogle検索へ）';
+}
 function narration(s){
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
   if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${top?`最長待ちは${top.name}の${top.min}分。`:''}${w.n&&w.n[0]?'最新情報あり。':''}`:`${w.t}は現在閉園中。`}
   if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${c.name}・${w.t}より報告。${h}`}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
-  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。`;
+  const sm=(w.p||w.n&&w.n[0])?summaryOf(s).split('\n')[0]:'';
+  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+(sm.length>70?sm.slice(0,69)+'…':sm):''}`;
 }
 function tagLines(s){
   const w=s.w,c=s.c,d=new Date(),p=n=>String(n).padStart(2,'0');
@@ -730,7 +748,7 @@ function renderTyped(){
   B.rows.forEach((r,i)=>{const ch=[...r[1]],k=Math.max(0,Math.min(ch.length,left));left-=ch.length;dds[i].textContent=ch.slice(0,k).join('')+(k<ch.length&&k>0?'█':'')});
 }
 function restoreSlot(){if(B.slot&&B.homeP){B.slot.p=B.homeP;B.homeP=null}}
-function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1;AC.hush();if(SAT.on){AC.channel('PORT 0 * GLOBAL');setTimeout(()=>SAT.hide(),reduce?0:300)}}
+function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1;AC.hush();if(SAT.on){AC.channel('PORT 0 * GLOBAL',B.full);setTimeout(()=>SAT.hide(),reduce?0:300)}}
 function abortBrief(wait){
   if(B.phase==='idle'&&!wait)return;
   ds.classList.remove('on');zoomTo=1;B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');SAT.hide();AC.hush();AC.readoutOff();
@@ -749,7 +767,7 @@ function stepBrief(t,dt){
     if(k>=1){B.phase='lock';B.t0=t;AC.readout(s,s.c.rc||s.c.code)}
   }else if(B.phase==='lock'){
     const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
-    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel('PORT 2 * SATCAM')}
+    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel('PORT 2 * SATCAM',B.full)}
   }else if(B.phase==='switch'){
     if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;SAT.show(s,s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
@@ -930,13 +948,14 @@ async function loadLand(){
 const AC=(()=>{
   const bars=$('bars'),osd=$('osd'),sub=$('sub'),ro=$('readout'),boot=$('boot'),bootTxt=$('bootTxt');
   let osdTimer=0,barTimer=0;
-  function channel(label,ms){
-    ms=ms||380;
+  /* full=true のときだけカラーバー。ふだんは一瞬の走査線ノイズで切り替える */
+  function channel(label,full){
+    const ms=full?380:150;
     clearTimeout(osdTimer);clearTimeout(barTimer);
-    osd.textContent=label;osd.classList.add('on');document.body.classList.add('chan');
-    if(!reduce){bars.classList.add('on');barTimer=setTimeout(()=>bars.classList.remove('on'),ms)}
-    SND.fx.chan();
-    osdTimer=setTimeout(()=>{osd.classList.remove('on');document.body.classList.remove('chan')},ms+1500);
+    osd.textContent=label;osd.classList.toggle('mini',!full);osd.classList.add('on');if(full)document.body.classList.add('chan');
+    if(!reduce){bars.classList.toggle('cut',!full);bars.classList.add('on');barTimer=setTimeout(()=>bars.classList.remove('on','cut'),ms)}
+    if(full)SND.fx.chan();else SND.fx.tick&&SND.fx.tick();
+    osdTimer=setTimeout(()=>{osd.classList.remove('on');document.body.classList.remove('chan')},full?ms+1500:1100);
   }
   /* ズーム時の読み込み表示 */
   let roLines=[],roT0=0,roOn=false;
@@ -969,7 +988,7 @@ const AC=(()=>{
     if(reduce){done();return}
     const lines=['>open signal_room server','>connecting........','>OK','>ID ************','',' PORT 00  GLOBAL',' PORT 01  SIGNAL FEED / '+FEED.toUpperCase(),' PORT 02  SATCAM','','>select PORT 00'];
     boot.classList.add('on');let i=0,ended=false;
-    const finish=()=>{if(ended)return;ended=true;removeEventListener('pointerdown',finish,true);removeEventListener('keydown',finish,true);channel('PORT 0 * GLOBAL',420);setTimeout(()=>{boot.classList.remove('on');done()},200)};
+    const finish=()=>{if(ended)return;ended=true;removeEventListener('pointerdown',finish,true);removeEventListener('keydown',finish,true);channel('PORT 0 * GLOBAL',true);setTimeout(()=>{boot.classList.remove('on');done()},200)};
     addEventListener('pointerdown',finish,true);addEventListener('keydown',finish,true);
     const step=()=>{if(ended)return;if(i>=lines.length){setTimeout(finish,450);return}bootTxt.textContent+=(i?'\n':'')+lines[i++];SND.fx.tick();setTimeout(step,i<4?320:150)};
     setTimeout(step,250);
@@ -993,32 +1012,43 @@ const SAT=(()=>{
     cur={s,iso,place,en:(FIX[iso]!==undefined?FIX[iso]:EN(iso))||'',feat:null};
     t0=performance.now();tagLines=lines;ok=0;
     const dpr2=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr2);cv.height=Math.round(H*dpr2);cv.dataset.dpr=dpr2;
-    const z=8,sc=W>1200?1.3:W>700?1.1:1,n=2**z,k=256*n*sc/(2*Math.PI);
+    cur.aer=true;cur.err=0;cur.loaded=0;
+    tiles(s,true);
+    el.classList.add('on');document.body.classList.add('satv');
+    tag.classList.remove('on');tag.firstChild.textContent='';
+  }
+  const AER='https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+  function tiles(s,aer){
+    const z=aer?(W>1200?14:13):8,sc=aer?(W>1200?1.15:1):(W>1200?1.3:W>700?1.1:1),n=2**z,k=256*n*sc/(2*Math.PI);
     const ox=W<600?0:W>900?-W*.13:-W*.06,oy=W<600?H*.17:0;
-    const cxT=W/2+ox,cyT=H/2+oy;
+    const cxT=W/2+ox,cyT=H/2+oy;cur.aer=aer;cur.mpp=40075016*Math.cos(s.p[1]*DEG)/(256*n*sc);cur.base=null;
     projS=d3.geoMercator().scale(k).center(s.p).translate([cxT,cyT]);pathS=d3.geoPath(projS,cx);
     const lat=Math.max(-85,Math.min(85,s.p[1]))*DEG;
     const gx=(s.p[0]+180)/360*n*256,gy=(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n*256;
-    tilesEl.innerHTML='';
+    tilesEl.innerHTML='';tilesEl.className=aer?'aer':'';
+    tilesEl.style.transformOrigin=`${cxT}px ${cyT}px`;
+    if(!reduce){tilesEl.style.transition='none';tilesEl.style.transform='scale(.3)';tilesEl.offsetWidth;tilesEl.style.transition='transform 1.1s cubic-bezier(.2,.7,.2,1)';tilesEl.style.transform='scale(1)'}
     const x0=Math.floor((gx-cxT/sc)/256),x1=Math.floor((gx+(W-cxT)/sc)/256),y0=Math.max(0,Math.floor((gy-cyT/sc)/256)),y1=Math.min(n-1,Math.floor((gy+(H-cyT)/sc)/256));
-    const tpl=GIBS[gibsIdx];
+    const tpl=aer?AER:GIBS[gibsIdx],cnt=(x1-x0+1)*(y1-y0+1),me=cur;
     for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
       const im=new Image();im.alt='';im.decoding='async';
       im.style.left=Math.round(cxT+(tx*256-gx)*sc)+'px';im.style.top=Math.round(cyT+(ty*256-gy)*sc)+'px';im.style.width=im.style.height=Math.ceil(256*sc)+1+'px';
-      im.onload=()=>{if(!ok++)SND.fx.scan()};
+      im.onload=()=>{if(cur!==me)return;if(!cur.loaded++)SND.fx.scan()};
+      im.onerror=()=>{if(cur!==me||!aer)return;if(++cur.err>cnt/2&&!cur.loaded)tiles(s,false)};
       im.src=tpl.replace('{z}',z).replace('{y}',ty).replace('{x}',((tx%n)+n)%n);
       tilesEl.appendChild(im);
     }
-    el.classList.add('on');document.body.classList.add('satv');
-    tag.classList.remove('on');tag.firstChild.textContent='';
+    $('satCredit').style.display=aer?'':'none';
   }
   function buildBase(){
     const d=+cv.dataset.dpr||1,c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
     const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const ps=d3.geoPath(projS,g);
-    g.beginPath();ps(d3.geoGraticule().step([1,1])());g.strokeStyle='rgba(57,255,122,.13)';g.lineWidth=1;g.stroke();
+    const st=cur.aer?(cur.mpp*W>30000?.05:.01):1;
+    g.beginPath();ps(d3.geoGraticule().step([st,st]).extent([[cur.s.p[0]-3,cur.s.p[1]-3],[cur.s.p[0]+3,cur.s.p[1]+3]]).precision(st)());if(!cur.aer){g.beginPath();ps(d3.geoGraticule().step([1,1])())}
+    g.strokeStyle=cur.aer?'rgba(160,255,190,.22)':'rgba(57,255,122,.13)';g.lineWidth=1;g.stroke();
     const feats=geo?geo.features:(land?[land]:[]);
     if(geo&&!cur.feat&&cur.en)cur.feat=geo.features.find(f=>f.properties&&f.properties.name===cur.en)||false;
-    if(cur.feat){
+    if(cur.feat&&!cur.aer){
       g.beginPath();ps(cur.feat);g.fillStyle='rgba(255,60,200,.16)';g.fill();
       g.save();g.clip();g.globalAlpha=.25;g.fillStyle='#ff4fd0';for(let yy=0;yy<H;yy+=4)g.fillRect(0,yy,W,1);g.restore();
     }
@@ -1028,7 +1058,12 @@ const SAT=(()=>{
     if(cur.en){
       const name=cur.en.toUpperCase().replace(/[^A-Z ]/g,'').split('').join(' ');
       const fs=Math.min(96,Math.max(34,W/22));g.font=`${fs}px "VT323",monospace`;g.textAlign='center';g.textBaseline='middle';
-      g.fillStyle='rgba(170,255,200,.22)';g.fillText(name,Math.max(W*.3,Math.min(W*.7,tx)),Math.max(fs,ty-H*.22));
+      g.fillStyle=cur.aer?'rgba(220,255,230,.42)':'rgba(170,255,200,.22)';g.fillText(name,Math.max(W*.3,Math.min(W*.7,tx)),Math.max(fs,ty-H*.22));
+    }
+    if(cur.aer&&cur.mpp){/* 縮尺バー */
+      const cand=[100,200,500,1000,2000,5000],m=cand.find(v=>v/cur.mpp>W*.08)||5000,px=m/cur.mpp,x=34,y=W<600?H*.5:84;
+      g.strokeStyle='#d6ffe1';g.lineWidth=2;g.beginPath();g.moveTo(x,y-6);g.lineTo(x,y);g.lineTo(x+px,y);g.lineTo(x+px,y-6);g.stroke();
+      g.font='16px "VT323",monospace';g.textAlign='left';g.textBaseline='bottom';g.fillStyle='#d6ffe1';g.fillText(m>=1000?m/1000+' km':m+' m',x+4,y-6);
     }
     cur.base=c;cur.baseGeo=!!geo;
   }
@@ -1038,9 +1073,9 @@ const SAT=(()=>{
     const d=+cv.dataset.dpr||1,e=(t-t0)/1000;
     cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,W,H);
     if(!cur.base||(geo&&!cur.baseGeo))buildBase();
-    const reveal=reduce?1:Math.min(1,e/1.3);
+    const reveal=reduce?1:Math.max(0,Math.min(1,(e-.9)/.8));
     if(reveal>0)cx.drawImage(cur.base,0,0,cur.base.width,cur.base.height*reveal,0,0,W,H*reveal);
-    if(reveal<1){cx.fillStyle='rgba(214,255,225,.8)';cx.fillRect(0,H*reveal,W,2)}
+    if(reveal>0&&reveal<1){cx.fillStyle='rgba(214,255,225,.8)';cx.fillRect(0,H*reveal,W,2)}
     const [tx,ty]=projS(cur.s.p);
     /* 十字線と目標 */
     const a=Math.min(1,e/.6);
@@ -1057,9 +1092,9 @@ const SAT=(()=>{
     cx.fillStyle='#ff4fd0';cx.fillRect(28,28,18,18);cx.fillStyle='rgba(214,255,225,.85)';cx.font='18px "VT323",monospace';cx.fillText('SIGNAL ROOM // SATCAM',54,30);
     cx.globalAlpha=1;
     /* 琥珀色の情報札 */
-    if(e>1.1&&!tag.classList.contains('on')){tag.classList.add('on')}
+    if(e>1.6&&!tag.classList.contains('on')){tag.classList.add('on')}
     if(tag.classList.contains('on')){
-      const n=reduce?999:Math.floor((e-1.1)*34),full=tagLines.join('\n'),ch=[...full];
+      const n=reduce?999:Math.floor((e-1.6)*34),full=tagLines.join('\n'),ch=[...full];
       const txt=ch.slice(0,Math.min(ch.length,n)).join('');if(tag.firstChild.textContent!==txt)tag.firstChild.textContent=txt;
       const w=tag.offsetWidth,h=tag.offsetHeight;
       tag.style.left=Math.max(12,Math.min(W-w-12,tx+34))+'px';tag.style.top=Math.max(60,Math.min(H-h-12,ty-h-34))+'px';
