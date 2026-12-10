@@ -160,6 +160,8 @@ def file_meta(lang, names):
 EXTRA_BUDGET = 110
 JUNK = re.compile(r"(icon|symbol|commons-logo|wiki|disambig|edit-clear|question|ambox|crystal|nuvola|pictogram|diagram|chart|graph|population|climate|seal|banner|poster|cover|stamp|coin|banknote|ticket|mascot|statue_of_[A-Z]|bust|_\d{4}_\d{2}_\d{2}_\d+\.jpe?g$)", re.I)
 PEOPLE = re.compile(r"(people|portrait|politician|mayor|governor|president|minister|footballer|player|singer|actor|actress|births|deaths|men of|women of|persons|human|crowd|protest|festival participants)", re.I)
+XV = 2
+MEH = re.compile(r"(airport|aeroport|flughafen|stadium|stadion|arena|university|universit|school|college|campus|hospital|factory|plant|headquarters|hq|logo|map)", re.I)
 GOOD = re.compile(r"(skyline|panorama|view|vista|aerial|night|street|avenue|square|plaza|platz|piazza|cathedral|church|temple|shrine|mosque|castle|palace|tower|bridge|harbo|port|river|beach|old[_ ]town|market|station|downtown|centre|center|district|park|gate|fort)", re.I)
 
 
@@ -186,23 +188,23 @@ def query_all(lang, **params):
 
 
 def add_extras(out):
-    todo = [k for k, v in out.items() if v.get("u") and v.get("s") and "x" not in v][:EXTRA_BUDGET]
+    todo = [k for k, v in out.items() if v.get("u") and v.get("s") and v.get("xv") != XV][:EXTRA_BUDGET]
     cand = {}  # key -> (lang, [file names])
     for k in todo:
         lang, title = out[k]["s"]
         try:
-            pages, _ = query_all(lang, action="query", titles=title, redirects="1", prop="images", imlimit="max")
+            d = api(lang, action="parse", page=title, redirects="1", prop="images")   # 記事に出てくる順
         except Exception as e:  # noqa: BLE001
             print(f"[img] extra {k}: {e}", file=sys.stderr)
             continue
         names = []
-        for p in pages:
-            for im in p.get("images") or []:
-                n = im.get("title", "").split(":", 1)[-1].replace(" ", "_")
-                if re.search(r"\.jpe?g$", n, re.I) and n != out[k].get("n") and not BAD.search(n) and not JUNK.search(n):
-                    names.append(n)
-        names.sort(key=lambda n: (0 if GOOD.search(n) else 1, n))
-        cand[k] = (lang, names[:12])
+        for n in (d.get("parse") or {}).get("images") or []:
+            n = str(n).replace(" ", "_")
+            if re.search(r"\.jpe?g$", n, re.I) and n != out[k].get("n") and not BAD.search(n) and not JUNK.search(n):
+                names.append(n)
+        names = names[:14]
+        names.sort(key=lambda n: 1 if MEH.search(n) else 0)          # 空港・競技場・大学などは後回し（順番は保つ）
+        cand[k] = (lang, names)
     # まとめて画像情報（ライセンス・サイズ・カテゴリ・960px版URL）
     for lang in {c[0] for c in cand.values()}:
         files = list(dict.fromkeys(n for c in cand.values() if c[0] == lang for n in c[1]))
@@ -239,6 +241,7 @@ def add_extras(out):
                 pickx = {"u": tu, "a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
                 break
             out[k]["x"] = [pickx] if pickx else []
+            out[k]["xv"] = XV
     for k in todo[:12]:
         x = out[k].get("x") or []
         print("   2枚目", k, x[0]["u"].rsplit("/", 1)[-1][:70] if x else "-")
