@@ -375,11 +375,72 @@ function drawBg(t){
   g.addColorStop(0,'rgba(57,255,122,.16)');g.addColorStop(.3,'rgba(57,255,122,.05)');g.addColorStop(1,'rgba(57,255,122,0)');
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,RZ*1.22,0,7);ctx.fill();
 }
+/* ---------- それらしい雲（手続き生成。気候帯・低気圧の渦・偏西風での流れ） ---------- */
+const CLOUD=(()=>{
+  const TW=512,TH=256,tex=new Float32Array(TW*TH);
+  let seed=(Date.now()/864e5|0)*9301+49297;const rn=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const G=[];for(let o=0;o<6;o++){const gx=8<<o,gy=4<<o,a=new Float32Array(gx*(gy+1));for(let i=0;i<a.length;i++)a[i]=rn();G.push({gx,gy,a})}
+  const sm=t=>t*t*(3-2*t);
+  function vn(g,u,v){const x=u*g.gx,y=v*g.gy,x0=Math.floor(x),y0=Math.floor(y),fx=sm(x-x0),fy=sm(y-y0),X=i=>((i%g.gx)+g.gx)%g.gx,Y=j=>Math.min(g.gy,j),A=(i,j)=>g.a[Y(j)*g.gx+X(i)];
+    return A(x0,y0)*(1-fx)*(1-fy)+A(x0+1,y0)*fx*(1-fy)+A(x0,y0+1)*(1-fx)*fy+A(x0+1,y0+1)*fx*fy}
+  const gauss=(x,m,s)=>Math.exp(-(((x-m)/s)**2));
+  const storms=[[135+rn()*20,16+rn()*8,1],[-62+rn()*15,20+rn()*8,1],[75+rn()*20,-14-rn()*6,-1],[-160+rn()*30,48+rn()*8,1],[-30+rn()*30,-50-rn()*6,-1],[10+rn()*30,58+rn()*6,1]];
+  for(let j=0;j<TH;j++){const lat=90-(j+.5)/TH*180,al=Math.abs(lat);
+    const clim=.30+.42*gauss(lat,6,7)+.38*gauss(al,52,13)-.22*gauss(al,25,8)-.25*gauss(al,85,8);
+    for(let i=0;i<TW;i++){const lon=(i+.5)/TW*360-180,u=i/TW,v=j/TH;
+      let n=0,amp=.5;for(let o=1;o<6;o++){n+=vn(G[o],u+o*.13,v)*amp;amp*=.5}n/=.97;
+      let st=0;for(const[sl,sa,h]of storms){let dl=lon-sl;dl-=360*Math.round(dl/360);const dx=dl*Math.cos(lat*DEG),dy=lat-sa,d=Math.hypot(dx,dy);if(d<16){const th=Math.atan2(dy,dx)*h;st=Math.max(st,(1-d/16)**1.2*(.55+.45*Math.cos(2*th+Math.log(d+.6)*3.2))*(d<1.1?.15:1))}}
+      tex[j*TW+i]=Math.max(0,Math.min(1,(n-.5)*2.4+clim*1.1-.35))*.9+st*.85;
+    }}
+  /* 帯ごとの流れ（熱帯は西へ、中緯度は東へ）。度/秒 */
+  const drift=lat=>{const a=Math.abs(lat);return a<25?-.05:a<65?.09:.02};
+  const oc=document.createElement('canvas'),ox=oc.getContext('2d');let img=null,last=0,box=null;
+  function render(t,nightFn){
+    const r=proj.scale(),[cx,cy]=proj.translate(),k=W<600?2:3,size=Math.max(40,Math.ceil(2*r/k));
+    if(oc.width!==size){oc.width=oc.height=size;img=ox.createImageData(size,size)}
+    const d=img.data,sec=t/1000;d.fill(0);
+    for(let y=0;y<size;y++){const py=cy-r+(y+.5)*k;for(let x=0;x<size;x++){const px=cx-r+(x+.5)*k;
+      if((px-cx)**2+(py-cy)**2>r*r*.995)continue;
+      const g=proj.invert([px,py]);if(!g||!isFinite(g[0]))continue;
+      const lat=g[1];let lon=g[0]-drift(lat)*sec;lon=((lon+180)%360+360)%360;
+      const v=tex[Math.min(TH-1,Math.max(0,(90-lat)/180*TH|0))*TW+(lon/360*TW|0)];
+      if(v<.38)continue;
+      const a=Math.min(1,(v-.38)/.42),nt=nightFn(g),o=(y*size+x)*4;
+      d[o]=150+80*(1-nt);d[o+1]=255;d[o+2]=190+40*(1-nt);d[o+3]=a*(175-80*nt);
+    }}
+    ox.putImageData(img,0,0);box=[cx-r,cy-r,2*r];
+  }
+  function draw(t,nightFn){
+    if(!on)return;
+    if(!box||t-last>(reduce?2000:140)){last=t;render(t,nightFn)}
+    ctx.save();ctx.imageSmoothingEnabled=true;ctx.globalAlpha=.85;ctx.drawImage(oc,box[0],box[1],box[2],box[2]);ctx.restore();
+  }
+  let on=true;try{on=localStorage.getItem('ng_clouds')!=='0'}catch(e){}
+  return{draw,get on(){return on},set on(v){on=v;try{localStorage.setItem('ng_clouds',v?'1':'0')}catch(e){}}};
+})();
+
+/* ---------- 地点の現在の天気（weather.json / Open-Meteo） ---------- */
+const WX=(()=>{
+  let db={};
+  async function load(){try{const r=await fetch('weather.json?'+Math.floor(Date.now()/6e5),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&typeof j.wx==='object')db=j.wx}}catch(e){}}
+  const CODE={0:['快晴','CLEAR'],1:['晴れ','MOSTLY CLEAR'],2:['晴れ時々くもり','PARTLY CLOUDY'],3:['くもり','OVERCAST'],45:['霧','FOG'],48:['霧（着氷）','FOG'],51:['弱い霧雨','DRIZZLE'],53:['霧雨','DRIZZLE'],55:['強い霧雨','DRIZZLE'],56:['着氷性の霧雨','FREEZING DRIZZLE'],57:['着氷性の霧雨','FREEZING DRIZZLE'],61:['小雨','LIGHT RAIN'],63:['雨','RAIN'],65:['強い雨','HEAVY RAIN'],66:['着氷性の雨','FREEZING RAIN'],67:['着氷性の雨','FREEZING RAIN'],71:['小雪','LIGHT SNOW'],73:['雪','SNOW'],75:['大雪','HEAVY SNOW'],77:['霧雪','SNOW GRAINS'],80:['にわか雨','SHOWERS'],81:['にわか雨','SHOWERS'],82:['激しいにわか雨','HEAVY SHOWERS'],85:['にわか雪','SNOW SHOWERS'],86:['強いにわか雪','SNOW SHOWERS'],95:['雷雨','THUNDERSTORM'],96:['雷雨（ひょう）','THUNDERSTORM'],99:['激しい雷雨','THUNDERSTORM']};
+  function get(p){
+    if(!p)return null;
+    let v=db[`${p[1].toFixed(2)},${p[0].toFixed(2)}`];
+    if(!v){let best=null,bd=.06;for(const k in db){const [la,lo]=k.split(',').map(Number),d=Math.hypot(la-p[1],lo-p[0]);if(d<bd){bd=d;best=db[k]}}v=best}
+    if(!v||!isFinite(v.t))return null;
+    const c=CODE[v.c]||['不明','N/A'];
+    return{ja:c[0],en:c[1],t:+v.t,h:v.h,w:v.w};
+  }
+  return{load,get};
+})();
+
 function drawGlobe(){
   ctx.beginPath();path({type:'Sphere'});ctx.fillStyle='#020d06';ctx.fill();
   ctx.beginPath();path(d3.geoCircle().center(S).radius(90)());ctx.fillStyle='rgba(57,255,122,.045)';ctx.fill();
   ctx.beginPath();path(grat);ctx.strokeStyle='rgba(57,255,122,.13)';ctx.lineWidth=.5;ctx.stroke();
   if(land){ctx.beginPath();path(land);ctx.fillStyle='rgba(57,255,122,.07)';ctx.fill();ctx.strokeStyle='rgba(90,255,150,.62)';ctx.lineWidth=.8;ctx.stroke()}
+  CLOUD.draw(performance.now(),g=>night(g));
   const A=anti();
   ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.fillStyle='rgba(0,5,2,.3)';ctx.fill();
   ctx.setLineDash([3,5]);ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.strokeStyle='rgba(120,255,170,.5)';ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
@@ -526,7 +587,7 @@ let idle;
 const saver=/[?&]saver\b/.test(location.search);
 if(saver)document.body.classList.add('calm');
 function wake(){if(saver)return;document.body.classList.remove('calm');clearTimeout(idle);idle=setTimeout(()=>{if(!$('info').classList.contains('on'))document.body.classList.add('calm')},4500)}
-addEventListener('keydown',e=>{wake();if(e.key===' '&&e.target===document.body){e.preventDefault();$('bPause').click()}if(e.key==='Escape'){closeInfo();if(B.phase!=='idle')abortBrief(15000)}});
+addEventListener('keydown',e=>{wake();if(e.key===' '&&e.target===document.body){e.preventDefault();$('bPause').click()}if((e.key==='c'||e.key==='C')&&e.target===document.body&&!e.metaKey&&!e.ctrlKey)CLOUD.on=!CLOUD.on;if(e.key==='Escape'){closeInfo();if(B.phase!=='idle')abortBrief(15000)}});
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,r:rot.slice(),moved:false};cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
 cv.addEventListener('pointermove',e=>{
   wake();
@@ -699,14 +760,16 @@ function summaryOf(s){
 }
 function narration(s){
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
-  if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${top?`最長待ちは${top.name}の${top.min}分。`:''}${w.n&&w.n[0]?'最新情報あり。':''}`:`${w.t}は現在閉園中。`}
+  const wx=WX.get(s.p),wj=wx?`現地は${wx.ja}、${Math.round(wx.t)}℃。`:'';
+  if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`:`${w.t}は現在閉園中。${wj}`}
   if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${c.name}・${w.t}より報告。${h}`}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
   const sm=(w.p||w.n&&w.n[0])?summaryOf(s).split('\n')[0]:'';
   return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+(sm.length>70?sm.slice(0,69)+'…':sm):''}`;
 }
-function tagLines(s){
+function tagLines(s){return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
+function tagLines0(s){
   const w=s.w,c=s.c,d=new Date(),p=n=>String(n).padStart(2,'0');
   const date=`DATE:${p(d.getUTCHours())}${p(d.getUTCMinutes())}hrs ${MON[d.getUTCMonth()].charAt(0)+MON[d.getUTCMonth()].slice(1).toLowerCase()}${d.getUTCDate()} ${d.getUTCFullYear()}`;
   const area=`AREA:${(B.place&&B.place.name)||w.t}`;
@@ -719,6 +782,8 @@ function showDossier(){
   $('dsId').textContent=`BRIEF ${String(intercept).padStart(3,'0')}${B.manual?' // DETAIL':''}`;
   $('dsDtg').textContent=`DTG ${dtg(new Date())} // SECTOR ${s.c.rc||s.c.code}`;
   B.rows=dossierRows(s,B.manual);
+  const wx=WX.get(s.p);
+  if(wx)B.rows.splice(Math.min(2,B.rows.length),0,['WEATHER',`${wx.ja}　${wx.t.toFixed(1)}℃${wx.h!=null?`　湿度${wx.h}%`:''}${wx.w!=null?`　風${(+wx.w).toFixed(1)}m/s`:''}\n［現在・Open-Meteo.com］`]);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
   const L=[];
@@ -952,7 +1017,7 @@ if(FEED==='parks'){
   loadNews();setInterval(loadNews,5*60e3);
 }else{
   loadTrends();setInterval(loadTrends,5*60e3);
-  setTimeout(()=>{PHOTO.load();setInterval(PHOTO.load,30*60e3)},0);
+  setTimeout(()=>{PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3)},0);
 }
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
@@ -1156,7 +1221,8 @@ const SAT=(()=>{
       const n=reduce?999:Math.floor((e-1.6)*34),full=tagLines.join('\n'),ch=[...full];
       const txt=ch.slice(0,Math.min(ch.length,n)).join('');if(tag.firstChild.textContent!==txt)tag.firstChild.textContent=txt;
       const w=tag.offsetWidth,h=tag.offsetHeight;
-      const lim=W>600&&ds.classList.contains('on')?ds.getBoundingClientRect().left-14:W-12;let lx=tx+34,ly=ty-h-34;if(lx+w>lim){lx=tx-w/2;ly=ty+46}tag.style.left=Math.max(12,Math.min(lim-w,lx))+'px';tag.style.top=Math.max(60,Math.min(H-h-12,ly))+'px';
+      const lim=W>600&&ds.classList.contains('on')?ds.getBoundingClientRect().left-14:W-12;let lo=12;if(W>600)for(const id of['photo','photo2']){const f=$(id);if(f.classList.contains('on'))lo=Math.max(lo,f.getBoundingClientRect().right+14)}
+      let lx=tx+34,ly=ty-h-34;if(lx+w>lim){lx=tx-w/2;ly=ty+46}tag.style.left=Math.max(lo,Math.min(lim-w,lx))+'px';tag.style.top=Math.max(60,Math.min(H-h-12,ly))+'px';
     }
   }
   return{show,hide,draw,load,get on(){return!!cur}};

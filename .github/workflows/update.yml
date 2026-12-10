@@ -59,6 +59,13 @@ jobs:
           curl -fsSL --max-time 20 "$url" -o prev_img.json || echo '{}' > prev_img.json
           python scripts/fetch_placeimg.py --out site/placeimg.json --previous prev_img.json
 
+      - name: 地点の現在の天気（Open-Meteo）
+        continue-on-error: true
+        run: |
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/weather.json"
+          curl -fsSL --max-time 20 "$url" -o prev_wx.json || echo '{}' > prev_wx.json
+          python scripts/fetch_weather.py --out site/weather.json --previous prev_wx.json
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
