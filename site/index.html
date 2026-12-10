@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>世界検索ブリーフィング</title>
-<meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. A Nixie tube clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
+<meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. An amber seven-segment LED clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Oswald:wght@200;300&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap">
 <style>
 /* VOICE occasion, hushed: an old monitor left glowing in a dark room
-   IDEA a green-phosphor CRT tracking display, with a Nixie tube clock bolted beside it
+   IDEA a green-phosphor CRT tracking display, with an amber LED clock module bolted beside it
    PICTURE one full-bleed vector wireframe globe; real terminator as a dashed line; trending words lit in phosphor green on the night side
-   COLOUR black-green #010805, phosphor #39ff7a, dim phosphor #1c8a45, Nixie neon orange #ff8a2a only in the clock
-   TYPE VT323 + DotGothic16 for everything on the terminal; Oswald 200 for the Nixie numerals
-   LAYOUT globe fills the screen; prompt-style title top-left, Nixie clock bottom-left, bracket buttons bottom-right; phone stacks them */
+   COLOUR black-green #010805, phosphor #39ff7a, dim phosphor #1c8a45, LED amber #ff8a2a only in the clock
+   TYPE VT323 + DotGothic16 for everything; the clock is drawn as amber seven-segment LEDs
+   LAYOUT globe fills the screen; prompt-style title top-left, LED clock bottom-left, bracket buttons bottom-right; phone stacks them */
 :root{color-scheme:dark;--bg:#010805;--ink:#9dffbb;--hi:#d6ffe1;--dim:#3fae68;--ph:#39ff7a;--line:rgba(57,255,122,.32);--panel:rgba(1,12,6,.9);--neon:#ff8a2a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -49,15 +49,17 @@ body.calm #cv{cursor:none}
 
 <style>
 .foot{position:fixed;z-index:2;left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.nixie{display:inline-flex;width:max-content;max-width:100%;align-items:flex-end;gap:5px;padding:10px 12px 0;background:linear-gradient(#1a1410,#0b0806);border:1px solid #3a2a1c;border-radius:8px 8px 4px 4px;box-shadow:0 10px 30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,220,180,.08);text-shadow:none;transition:opacity 1.2s ease}
-body.calm .nixie{opacity:.85}
-.tube{position:relative;width:clamp(30px,3vw,40px);height:clamp(54px,5.4vw,72px);border-radius:14px 14px 4px 4px;background:radial-gradient(ellipse at 50% 60%,rgba(255,120,40,.10),transparent 70%),repeating-radial-gradient(circle at 50% 50%,rgba(140,110,80,.16) 0 .6px,transparent .7px 3px),linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%,rgba(255,255,255,0) 72%,rgba(255,255,255,.05)),#120c08;border:1px solid rgba(255,230,200,.14);box-shadow:inset 0 0 12px rgba(0,0,0,.8);margin-bottom:8px;overflow:hidden}
-.tube::after{content:"";position:absolute;left:18%;top:5%;width:16%;height:40%;border-radius:50%;background:linear-gradient(rgba(255,255,255,.18),transparent);pointer-events:none}
-.tube span{position:absolute;inset:0;display:grid;place-items:center;font:200 clamp(42px,4.3vw,58px)/1 "Oswald",sans-serif;color:rgba(255,150,80,.07);padding-top:4px}
-.tube b{position:absolute;inset:0;display:grid;place-items:center;font:200 clamp(42px,4.3vw,58px)/1 "Oswald",sans-serif;color:#ffd2a1;padding-top:4px;text-shadow:0 0 2px #fff0d8,0 0 6px #ff9a3c,0 0 14px #ff6a00,0 0 28px rgba(255,90,0,.7)}
-.dots{display:flex;flex-direction:column;gap:12px;margin:0 1px 26px}
-.dots i{width:7px;height:7px;border-radius:50%;background:#ffb070;box-shadow:0 0 4px #ff9a3c,0 0 10px #ff6a00}
-.nx-label{font:15px "VT323",monospace;color:rgba(255,170,110,.7);align-self:center;margin:0 2px 8px 6px;writing-mode:vertical-rl;letter-spacing:.1em}
+.seg{display:inline-flex;width:max-content;max-width:100%;align-items:flex-end;gap:6px;padding:10px 14px 9px;background:linear-gradient(#120b06,#070403);border:1px solid rgba(255,138,42,.35);box-shadow:0 10px 30px rgba(0,0,0,.7),inset 0 0 18px rgba(255,110,20,.06);text-shadow:none;transition:opacity 1.2s ease}
+body.calm .seg{opacity:.85}
+.seg svg{display:block;height:clamp(46px,4.6vw,62px);width:auto;overflow:visible}
+.seg svg.s{height:clamp(32px,3.2vw,42px)}
+.seg .sg{fill:rgba(255,138,42,.07)}
+.seg .sg.on{fill:#ffb36a;filter:drop-shadow(0 0 2px #ff8a2a) drop-shadow(0 0 7px rgba(255,100,0,.55))}
+.seg .col{display:flex;flex-direction:column;gap:clamp(10px,1.1vw,15px);margin:0 1px clamp(10px,1vw,14px)}
+.seg .col i{width:6px;height:6px;background:#ffb36a;box-shadow:0 0 3px #ff8a2a,0 0 8px rgba(255,100,0,.6);transform:skewX(-8deg)}
+.seg .col.s{gap:8px;margin-bottom:8px}
+.seg .lab{display:flex;flex-direction:column;justify-content:space-between;align-self:stretch;margin-left:6px;font:15px/1 "VT323",monospace;color:rgba(255,170,110,.75)}
+.seg .lab b{font-weight:400;color:rgba(255,170,110,.45)}
 .night{color:var(--dim);font:15px/1.5 "DotGothic16",monospace;margin-top:10px;max-width:52ch}
 .night b{color:var(--ph);font-weight:400;font-variant-numeric:tabular-nums}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -73,11 +75,11 @@ body.calm .nixie{opacity:.85}
 #tip span{color:var(--dim)}
 #tip em{display:block;font-style:normal;margin-top:6px;color:var(--ink);font-size:13px}
 #tip em:empty{display:none}
-@media(max-width:600px){.foot{flex-direction:column;align-items:stretch}.btns button{flex:1;padding:0 4px;white-space:nowrap;font-size:18px}.btns button::before,.btns button::after{content:none}.head .sys{display:none}.head p{font-size:13px}.nixie{align-self:flex-start}}
+@media(max-width:600px){.seg{align-self:flex-start}.foot{flex-direction:column;align-items:stretch}.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.btns button{padding:0 4px;white-space:nowrap;font-size:17px}.btns button::before,.btns button::after{content:none}.head .sys{display:none}.head p{font-size:13px}}
 </style>
 <footer class="foot">
 <div>
-<div class="nixie" id="clock" role="timer" aria-label="現在時刻"></div>
+<div class="seg" id="clock" role="timer" aria-label="現在時刻"></div>
 <div class="night fade" id="night" title="SECTORS=受信中の国 / SIGNALS=受信ワード数 / BRIEFED=解析した数 / OP TIME=このページを開いてからの時間">&nbsp;</div>
 </div>
 <div class="btns fade">
@@ -398,18 +400,24 @@ function frame(t){
 
 const clockEl=$('clock'),digits=[];
 {
+  /* 7セグメント表示。セグメント順は a b c d e f g */
+  const H=(cx,cy)=>`${cx-12},${cy} ${cx-9.5},${cy-2.5} ${cx+9.5},${cy-2.5} ${cx+12},${cy} ${cx+9.5},${cy+2.5} ${cx-9.5},${cy+2.5}`;
+  const V=(cx,cy)=>`${cx},${cy-13} ${cx+2.5},${cy-10.5} ${cx+2.5},${cy+10.5} ${cx},${cy+13} ${cx-2.5},${cy+10.5} ${cx-2.5},${cy-10.5}`;
+  const SEGS=[H(22,6),V(35,21),V(35,53),H(22,68),V(9,53),V(9,21),H(22,37)];
+  const svg=cls=>`<svg class="${cls}" viewBox="0 0 44 74" aria-hidden="true"><g transform="skewX(-7) translate(5 0)">${SEGS.map(p=>`<polygon class="sg" points="${p}"/>`).join('')}</g></svg>`;
   const off=-new Date().getTimezoneOffset(),tzl=off===540?'JST':off===0?'UTC':`UTC${off>0?'+':'-'}${Math.floor(Math.abs(off)/60)}${Math.abs(off)%60?':'+Math.abs(off)%60:''}`;
   let html='';
-  for(let i=0;i<6;i++){if(i===2||i===4)html+='<div class="dots"><i></i><i></i></div>';html+='<div class="tube"><span>8</span><b></b></div>'}
-  clockEl.innerHTML=html+'<div class="nx-label"></div>';
-  clockEl.querySelector('.nx-label').textContent=tzl;
-  clockEl.querySelectorAll('.tube b').forEach(b=>digits.push(b));
+  for(let i=0;i<6;i++){if(i===2)html+='<span class="col"><i></i><i></i></span>';if(i===4)html+='<span class="col s"><i></i><i></i></span>';html+=svg(i>=4?'s':'')}
+  clockEl.innerHTML=html+'<span class="lab"><span class="tz"></span><b>LOCAL</b></span>';
+  clockEl.querySelector('.tz').textContent=tzl;
+  clockEl.querySelectorAll('svg').forEach(v=>digits.push([...v.querySelectorAll('.sg')]));
 }
+const SEGMAP=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
 let lastClock='';
 function tick(){
   const d=new Date(),p=n=>String(n).padStart(2,'0'),str=p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
   if(str===lastClock)return;
-  for(let i=0;i<6;i++)if(str[i]!==lastClock[i])digits[i].textContent=str[i];
+  for(let i=0;i<6;i++)if(str[i]!==lastClock[i]){const on=SEGMAP[+str[i]];digits[i].forEach((g,k)=>g.classList.toggle('on',on.includes('abcdefg'[k])))}
   lastClock=str;clockEl.setAttribute('aria-label',`現在時刻 ${str.slice(0,2)}時${str.slice(2,4)}分`);
 }
 tick();setInterval(tick,200);
