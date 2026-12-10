@@ -2,3 +2,4 @@ __pycache__/
 site/trends.json
 .DS_Store
 site/news.json
+site/parks.json
