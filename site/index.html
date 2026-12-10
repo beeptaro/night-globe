@@ -800,7 +800,7 @@ if(FEED==='parks'){
   $('bFeed').textContent='FEED: テーマパーク';
   $('credit').hidden=false;
   document.querySelector('#info h2').textContent='監視中のパーク';
-  document.querySelector('#info .note').textContent='開園状況：Queue-Times.com のデータで、稼働中のアトラクションが3つ以上あるパークを「運営中」としています（約10分ごとに更新）。ニュース：GDELT Project が世界の報道から集めた記事の見出しです（各リゾート約30〜40分ごとに更新）。パークの説明はWikipediaの要約です。';
+  document.querySelector('#info .note').textContent='開園状況：Queue-Times.com のデータで、稼働中のアトラクションが3つ以上あるパークを「運営中」としています（約10分ごとに更新）。ニュース：Googleニュースの検索結果から、各リゾートに関する見出しを集めています（日本語の記事を優先、約30分ごとに更新）。パークの説明はWikipediaの要約です。';
   loadParks();setInterval(loadParks,5*60e3);
 }else if(FEED==='news'){
   document.title='世界ニュース・ブリーフィング';

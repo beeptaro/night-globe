@@ -2,7 +2,7 @@
 """大手テーマパーク（ディズニー・ユニバーサル）の開園状況とニュースを集めて site/parks.json を書き出す。
 
 - 開園状況: Queue-Times.com の Real Time API（Powered by Queue-Times.com）
-- ニュース:  GDELT DOC 2.0 API（The GDELT Project）。負荷をかけないよう1回あたり数リゾートずつ順番に更新
+- ニュース:  Google ニュースのRSS検索（日本語版を優先、足りなければ英語版）。1回あたり数リゾートずつ順番に更新
 - パーク説明: Wikipedia（初回のみ）
 
 使い方:
@@ -10,6 +10,8 @@
 """
 import argparse
 import json
+import xml.etree.ElementTree as ET
+from email.utils import parsedate_to_datetime
 import sys
 import time
 import urllib.parse
@@ -22,23 +24,24 @@ import fetch_trends as ft  # noqa: E402
 
 QT_URL = "https://queue-times.com/parks/{id}/queue_times.json"
 QT_PAGE = "https://queue-times.com/parks/{id}"
-DOC_URL = "https://api.gdeltproject.org/api/v2/doc/doc?"
-RESORTS_PER_RUN = 3
+GN_URL = "https://news.google.com/rss/search?"
+RESORTS_PER_RUN = 4
 NEWS_PER_RESORT = 6
 OPEN_MIN_RIDES = 3
 
 # id: Queue-Times のパークID
 RESORTS = [
-    ("WDW", "ウォルト・ディズニー・ワールド", '("Walt Disney World" OR "Magic Kingdom" OR "EPCOT" OR "Hollywood Studios" OR "Disney\'s Animal Kingdom")'),
-    ("DLR", "ディズニーランド・リゾート", '("Disneyland Resort" OR "Disney California Adventure" OR "Disneyland Anaheim")'),
-    ("DLP", "ディズニーランド・パリ", '("Disneyland Paris" OR "Disney Adventure World")'),
-    ("TDR", "東京ディズニーリゾート", '("Tokyo Disneyland" OR "Tokyo DisneySea" OR "Tokyo Disney Resort" OR "Oriental Land")'),
-    ("HKDL", "香港ディズニーランド・リゾート", '"Hong Kong Disneyland"'),
-    ("SHDR", "上海ディズニーリゾート", '("Shanghai Disneyland" OR "Shanghai Disney Resort")'),
-    ("UOR", "ユニバーサル・オーランド・リゾート", '("Universal Orlando" OR "Epic Universe" OR "Islands of Adventure" OR "Volcano Bay")'),
-    ("USH", "ユニバーサル・スタジオ・ハリウッド", '"Universal Studios Hollywood"'),
-    ("USJ", "ユニバーサル・スタジオ・ジャパン", '"Universal Studios Japan"'),
-    ("UBR", "ユニバーサル北京リゾート", '("Universal Beijing" OR "Universal Studios Beijing")'),
+    # code, 日本語名, 日本語検索, 英語検索, 見出しに必ず含む語（どれか1つ）
+    ("WDW", "ウォルト・ディズニー・ワールド", '"ウォルト・ディズニー・ワールド" OR "マジック・キングダム" OR "エプコット"', '"Walt Disney World" OR "Magic Kingdom" OR EPCOT OR "Hollywood Studios" OR "Animal Kingdom"', ("ディズニー・ワールド", "ディズニーワールド", "エプコット", "マジック・キングダム", "walt disney world", "magic kingdom", "epcot", "hollywood studios", "animal kingdom")),
+    ("DLR", "ディズニーランド・リゾート", '"カリフォルニア・ディズニーランド" OR "アナハイム ディズニー"', '"Disneyland Resort" OR "Disney California Adventure" OR "Disneyland Anaheim"', ("ディズニーランド", "disneyland", "california adventure")),
+    ("DLP", "ディズニーランド・パリ", '"ディズニーランド・パリ" OR "パリ ディズニー"', '"Disneyland Paris" OR "Disney Adventure World"', ("パリ", "disneyland paris", "adventure world")),
+    ("TDR", "東京ディズニーリゾート", '東京ディズニーランド OR 東京ディズニーシー OR オリエンタルランド', '"Tokyo Disney" OR "Tokyo DisneySea" OR "Oriental Land"', ("ディズニー", "オリエンタルランド", "tokyo disney", "oriental land")),
+    ("HKDL", "香港ディズニーランド・リゾート", '"香港ディズニー"', '"Hong Kong Disneyland"', ("香港ディズニー", "hong kong disney")),
+    ("SHDR", "上海ディズニーリゾート", '"上海ディズニー"', '"Shanghai Disney"', ("上海ディズニー", "shanghai disney")),
+    ("UOR", "ユニバーサル・オーランド・リゾート", '"ユニバーサル・オーランド" OR "エピック・ユニバース"', '"Universal Orlando" OR "Epic Universe" OR "Islands of Adventure" OR "Volcano Bay"', ("オーランド", "エピック・ユニバース", "universal orlando", "epic universe", "islands of adventure", "volcano bay")),
+    ("USH", "ユニバーサル・スタジオ・ハリウッド", '"ユニバーサル・スタジオ・ハリウッド"', '"Universal Studios Hollywood"', ("ハリウッド", "universal studios hollywood")),
+    ("USJ", "ユニバーサル・スタジオ・ジャパン", 'USJ OR "ユニバーサル・スタジオ・ジャパン" OR ユニバ', '"Universal Studios Japan"', ("usj", "ユニバーサル", "ユニバ", "universal studios japan")),
+    ("UBR", "ユニバーサル北京リゾート", '"ユニバーサル北京" OR "ユニバーサル・スタジオ北京"', '"Universal Beijing" OR "Universal Studios Beijing"', ("北京", "universal beijing", "universal studios beijing")),
 ]
 PARKS = [
     # id, resort, 日本語名, Wikipedia英語版の記事名, 国コード, lat, lon, timezone
@@ -106,40 +109,55 @@ def park_status(pid, tz):
     }
 
 
-def resort_news(query, ng):
-    q = urllib.parse.urlencode({
-        "query": query, "mode": "artlist", "format": "json",
-        "maxrecords": "25", "timespan": "7d", "sort": "datedesc",
-    })
-    req = urllib.request.Request(DOC_URL + q, headers={"User-Agent": ft.UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        body = r.read().decode("utf-8", "replace")
-    try:
-        d = json.loads(body)
-    except ValueError:
-        raise RuntimeError("GDELT応答がJSONではありません: " + body.strip()[:140])
+def gnews(query, lang):
+    params = {"q": query + " when:7d"}
+    params.update({"hl": "ja", "gl": "JP", "ceid": "JP:ja"} if lang == "ja" else {"hl": "en-US", "gl": "US", "ceid": "US:en"})
+    req = urllib.request.Request(GN_URL + urllib.parse.urlencode(params), headers={"User-Agent": ft.UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        root = ET.fromstring(r.read())
+    out = []
+    for item in root.iter("item"):
+        title = ft.clean(item.findtext("title"))
+        src = ft.clean(item.findtext("source"))
+        if src and title.endswith(" - " + src):
+            title = title[: -len(src) - 3].strip()
+        link = (item.findtext("link") or "").strip()
+        s = None
+        try:
+            s = parsedate_to_datetime(item.findtext("pubDate") or "").astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (TypeError, ValueError):
+            pass
+        out.append({"t": title[:180], "u": link, "src": src[:60], "s": s, "lang": lang})
+    return out
+
+
+def resort_news(ja_q, en_q, must, ng):
+    items = []
+    for q, lang in ((ja_q, "ja"), (en_q, "en")):
+        try:
+            items += gnews(q, lang)
+        except Exception as e:  # noqa: BLE001
+            print(f"[news] {lang} {q[:30]}: {e}", file=sys.stderr)
+        if sum(1 for x in items if relevant(x["t"], must)) >= NEWS_PER_RESORT:
+            break
+        time.sleep(1.5)
     out, seen = [], set()
-    for a in d.get("articles") or []:
-        t = ft.clean(a.get("title"))
-        u = a.get("url") or ""
-        if len(t) < 20 or not u.startswith(("https://", "http://")):
+    for x in sorted(items, key=lambda x: x["s"] or "", reverse=True):
+        if len(x["t"]) < 12 or not x["u"].startswith(("https://", "http://")) or not relevant(x["t"], must):
             continue
-        key = ft.norm(t)[:60]
-        if key in seen:
+        key = ft.norm(x["t"])[:50]
+        if key in seen or (ng is not None and ng.search(x["t"].lower())):
             continue
         seen.add(key)
-        if ng is not None and ng.search(t.lower()):
-            continue
-        sd = a.get("seendate") or ""
-        try:
-            s = datetime.strptime(sd, "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
-        except ValueError:
-            s = None
-        out.append({"t": t[:180], "u": u, "src": str(a.get("domain") or "")[:60], "s": s,
-                    "lang": str(a.get("language") or "")[:20]})
+        out.append(x)
         if len(out) >= NEWS_PER_RESORT:
             break
     return out
+
+
+def relevant(title, must):
+    t = title.lower()
+    return any(m in t for m in must)
 
 
 def main():
@@ -164,21 +182,22 @@ def main():
     order = sorted(RESORTS, key=lambda r: prev_resorts.get(r[0], {}).get("news_at", ""))
     resorts = []
     refreshed = 0
-    for code, name, query in RESORTS:
+    for code, name, *_ in RESORTS:
         r = {"code": code, "name": name, "news": prev_resorts.get(code, {}).get("news", []),
              "news_at": prev_resorts.get(code, {}).get("news_at", "")}
         resorts.append(r)
     by_code = {r["code"]: r for r in resorts}
     if not a.offline:
-        for code, _, query in order[:RESORTS_PER_RUN]:
+        for code, _, ja_q, en_q, must in order[:RESORTS_PER_RUN]:
             try:
-                by_code[code]["news"] = resort_news(query, ng)
+                by_code[code]["news"] = resort_news(ja_q, en_q, must, ng)
+                by_code[code].pop("err", None)
                 by_code[code]["news_at"] = now
                 refreshed += 1
             except Exception as e:  # noqa: BLE001 — 次の回にまた試す
                 print(f"[news] {code}: {e}", file=sys.stderr)
                 by_code[code]["err"] = f"{type(e).__name__}: {str(e)[:160]}"
-            time.sleep(6)               # GDELT DOC API へは間隔をあけて問い合わせる
+            time.sleep(1.5)
 
     parks = []
     opened = 0
@@ -204,7 +223,7 @@ def main():
         opened += 1 if p.get("open") else 0
         parks.append(p)
 
-    data = {"updated": now, "sources": ["Queue-Times.com", "The GDELT Project", "Wikipedia"],
+    data = {"updated": now, "sources": ["Queue-Times.com", "Google News", "Wikipedia"],
             "resorts": resorts, "parks": parks}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
