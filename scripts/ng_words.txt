@@ -1,0 +1,70 @@
+# ここに書いた語を含むワード（関連ニュースの見出しも含む）は表示しません。
+# 1行に1語。大文字・小文字は区別しません。# で始まる行はコメント。
+# 事件・事故・訃報が「きれいに光る」のを避けるための最低限のリストです。好みで足してください。
+
+# 日本語
+死去
+死亡
+訃報
+殺害
+殺人
+刺殺
+遺体
+自殺
+事故死
+墜落
+銃撃
+テロ
+虐待
+逮捕
+
+# English
+dies
+died
+death
+dead
+killed
+murder
+shooting
+shot dead
+stabbing
+suicide
+obituary
+funeral
+crash victims
+terror
+massacre
+abuse
+
+# Español / Português
+muere
+murió
+muerte
+asesinato
+asesinado
+tiroteo
+morre
+morreu
+assassinato
+
+# Deutsch / Français / Italiano
+gestorben
+ermordet
+mort
+meurtre
+morto
+omicidio
+
+# 한국어 / 中文 / ไทย / Bahasa / Türkçe / العربية
+사망
+숨져
+살해
+死亡
+身亡
+เสียชีวิต
+meninggal
+tewas
+öldü
+cinayet
+وفاة
+مقتل

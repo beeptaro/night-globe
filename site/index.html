@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>夜の検索地球儀</title>
+<meta name="claude:search" content="A live, slowly turning night-time globe where each country's trending search words glow like city lights. The real day-night terminator follows the current time, so words shine brightest in countries where it is night. Drag to spin, hover a word for its country, local time and search volume. Works as a full-screen screensaver, in the spirit of a word cloud on a night-earth satellite image.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+/* VOICE occasion, hushed: a quiet object to leave running on a screen at night
+   IDEA a night-earth satellite photograph, except the city lights are words people are searching for
+   PICTURE one full-bleed rotating globe; real sun terminator; words glow amber on the night side, pale blue by day
+   COLOUR space black #03050c, ocean #0a1230, land #18224a, lamp amber #ffb35c, hot white #fff1d2
+   TYPE Outfit + Zen Kaku Gothic New; words fall back to system fonts for every script
+   LAYOUT globe fills the screen; quiet title top-left, clock and controls bottom; on a phone the globe sits between them */
+:root{color-scheme:dark;--bg:#03050c;--ink:#e9ecf7;--dim:#8d95b5;--lamp:#ffb35c;--line:rgba(160,180,255,.16);--panel:rgba(8,12,30,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New","Outfit",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#cv.drag{cursor:grabbing}
+.ui{position:fixed;z-index:2;transition:opacity 1.2s ease}
+body.calm .ui{opacity:0;pointer-events:none}
+body.calm #cv{cursor:none}
+body.calm #card{display:none}
+.head{top:max(20px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));max-width:min(440px,calc(100% - 48px))}
+.head h1{font:700 clamp(26px,3.4vw,40px)/1.05 "Zen Kaku Gothic New",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.head p{margin:0;color:var(--dim);font-size:14px}
+.head #load{color:var(--lamp)}
+.head #live{color:var(--ink)}
+</style>
+<header class="ui head">
+<h1>夜の検索地球儀</h1>
+<p>世界30か国の急上昇ワードが、夜の街明かりのように灯ります。昼夜の境目はいまの太陽の位置に合わせています。<span id="live"></span> <span id="load">地球を組み立て中…</span></p>
+</header>
+
+<style>
+.foot{left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.clock{font:300 clamp(28px,3vw,38px)/1 "Outfit",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.clock small{font-size:14px;color:var(--dim);margin-left:8px;letter-spacing:0}
+.night{color:var(--dim);font-size:14px;margin-top:6px;max-width:52ch}
+.night b{color:var(--lamp);font-weight:400}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{font:500 14px "Outfit","Zen Kaku Gothic New",sans-serif;color:var(--ink);background:rgba(20,28,60,.55);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;backdrop-filter:blur(6px)}
+.btns button:hover{border-color:rgba(255,179,92,.6)}
+.btns button:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.btns button[aria-pressed=true]{color:var(--lamp);border-color:rgba(255,179,92,.6)}
+#tip{position:fixed;z-index:3;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px;opacity:0;transition:opacity .2s;max-width:260px;backdrop-filter:blur(8px)}
+#tip.on{opacity:1}
+#tip strong{display:block;font-size:17px;color:#fff1d2;font-weight:700;margin-bottom:2px;overflow-wrap:anywhere}
+#tip span{color:var(--dim)}
+#tip em{display:block;font-style:normal;margin-top:6px;color:var(--ink);font-size:13px}
+#tip em:empty{display:none}
+@media(max-width:600px){.foot{flex-direction:column;align-items:stretch}.btns button{flex:1}.head p{font-size:13px}}
+</style>
+<footer class="ui foot">
+<div>
+<div class="clock" id="clock">--:--<small>UTC</small></div>
+<div class="night" id="night">&nbsp;</div>
+</div>
+<div class="btns">
+<button id="bPause" aria-pressed="false">一時停止</button>
+<button id="bInfo" aria-pressed="false">ワード一覧</button>
+<button id="bFull">全画面</button>
+</div>
+</footer>
+<style>
+#card{position:fixed;z-index:3;background:var(--panel);border:1px solid rgba(255,179,92,.4);border-radius:12px;padding:14px 16px 12px;width:min(320px,calc(100% - 24px));backdrop-filter:blur(10px);display:none}
+#card.on{display:block}
+#card strong{display:block;font-size:19px;color:#fff1d2;margin-right:40px;overflow-wrap:anywhere}
+#card span{display:block;color:var(--dim);font-size:13px;margin:2px 0 10px}
+#card a{display:block;color:var(--lamp);text-decoration:none;font-size:14px;padding:6px 0;overflow-wrap:anywhere}
+#card a[hidden]{display:none}
+#card a:hover{text-decoration:underline}
+#cardX{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer;font-size:16px}
+</style>
+<div id="card"><button id="cardX" aria-label="閉じる">×</button><strong></strong><span></span><a class="n" target="_blank" rel="noopener"></a><a class="g" target="_blank" rel="noopener">Googleで検索する</a></div>
+<div id="tip" role="status"><strong></strong><span></span><em></em></div>
+
+<style>
+#info{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);backdrop-filter:blur(14px);padding:max(22px,env(safe-area-inset-top)) 22px 22px;overflow-y:auto;transform:translateX(100%);transition:transform .45s ease}
+#info.on{transform:none}
+#info h2{font:700 22px/1.2 "Zen Kaku Gothic New",sans-serif;margin:0 0 6px}
+#info .note{color:var(--dim);font-size:13px;margin:0 0 16px}
+#info .row{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+#info .row b{color:var(--lamp);font-weight:500}
+#info .row span{overflow-wrap:anywhere;color:var(--ink)}
+#info .row i{font-style:normal;color:var(--dim);white-space:nowrap}
+#info button{float:right;font:500 14px "Outfit",sans-serif;color:var(--ink);background:none;border:1px solid var(--line);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer}
+</style>
+<aside id="info" aria-label="ワード一覧">
+<button id="bClose">閉じる</button>
+<h2>灯っているワード</h2>
+<p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。</p>
+<div id="list"></div>
+</aside>
+
+<canvas id="cv" aria-label="急上昇ワードが光る回転する地球儀"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const C=[
+['JP','日本','Asia/Tokyo',[[139.7,35.7],[135.5,34.7],[141.35,43.06],[130.4,33.6],[140.9,38.3],[136.9,35.2]],'非核三原則|100,ボーナス 平均|100,東京電力|200,宮迫博之|100,福原遥|500,ジャリエル・ロドリゲス|200,FOD|500,統一教会|1000,大野智|200,FC27|200'],
+['US','アメリカ','America/New_York',[[-74,40.7],[-118.2,34],[-87.6,41.9],[-95.4,29.8],[-105,39.7],[-122.3,47.6],[-84.4,33.7]],'nz vs ind|2000,leylah fernandez|200,katie volynets|200,sadie sink|200,aliaksandra sasnovich|200,venus williams|100,pokimane|100,naomi osaka|200,superbad|100,wildwood box office|100'],
+['GB','イギリス','Europe/London',[[-0.1,51.5],[-2.2,53.5],[-3.2,55.95],[-2.6,51.45],[-5.9,54.6]],'andrew tate|1000,world darts championship 2027|200,hadestown tour cast|100,premier league darts 2027|1000,charlotte caslick|100,tom pidcock|200,grimsby telegraph|100,rest and be thankful|200,wycombe wanderers|200,sonic 4 trailer|500'],
+['DE','ドイツ','Europe/Berlin',[[13.4,52.5],[11.6,48.1],[10,53.55],[6.96,50.94],[8.7,50.1]],'color line|100,psyren|100,berti vogts|100,flavio bolsonaro|200,michael traut|200,gadi eisenkot|200,brotli|200,neustadt am rübenberge|200,hasan ismaik|200,leitzins|200'],
+['IT','イタリア','Europe/Rome',[[12.5,41.9],[9.2,45.5],[14.3,40.85],[7.7,45.07],[13.4,38.1]],'fed|100,leonardo fornaroli|200,pino rinaldi|2000,francesco bagnaia|200,miniserie|1000,marcello maloberti|500,il volo|500,etoile du sahel|200,necati akpinar|100,tasso d\'interesse|1000'],
+['ES','スペイン','Europe/Madrid',[[-3.7,40.4],[2.17,41.4],[-6,37.4],[-0.38,39.47],[-2.93,43.26]],'stellantis|200,profesor|1000,himars|500,felipe vi|200,one|200,samsung electronics|100,arsenal real madrid|100,miguel induráin|2000,rafael louzán|1000,borja sanjuán|200'],
+['BR','ブラジル','America/Sao_Paulo',[[-46.6,-23.5],[-43.2,-22.9],[-47.9,-15.8],[-38.5,-12.97],[-60,-3.1],[-34.9,-8.05],[-51.2,-30]],'tom hanks|500,belo horizonte|500,anthropic|1000,al ain|200,copa do mundo de voleibol|200,aguinaldo silva|200,jundiaí|500,claudia sheinbaum|200,jermaine pennant|200'],
+['IN','インド','Asia/Kolkata',[[77.2,28.6],[72.9,19.1],[77.6,12.97],[88.4,22.6],[80.3,13.1],[78.5,17.4]],'म्यूचुअल फंड|200,tim seifert|500,fed rate decision|200,fabrizio romano|200,moto|200,james vince|1000,रक्षा मंत्रालय|200,ind vs nepal|1000,பேட் கம்மின்ஸ்|200,ispl live score|200'],
+['KR','韓国','Asia/Seoul',[[127,37.57],[129.07,35.18],[128.6,35.87],[126.85,35.16]],'보안|1000,논문|5000,암호학|200,오윤아|2000,조승우|200,기소|500,수원시|200,에릭센|500,공공기관|500,김주형|1000'],
+['MX','メキシコ','America/Mexico_City',[[-99.13,19.43],[-103.35,20.67],[-100.3,25.67],[-89.6,20.97],[-117,32.5]],'ticketmaster|2000,toyota grand highlander|500,grand theft auto|100,eder pacheco|500,nexans|200,morelos|200,rogelio funes mori|200,john wick|200,joel huiqui|1000'],
+['AU','オーストラリア','Australia/Sydney',[[151.2,-33.87],[144.96,-37.8],[153,-27.5],[115.86,-31.95],[138.6,-34.93],[130.8,-12.46]],'netherlands vs oman|200,robbie fox|200,hail|200,parramatta eels|200,bom weather|500,vivienne jolie|200,windy|500,nic maddinson|100,severe thunderstorm warning|200,demar derozan|100'],
+['TW','台湾','Asia/Taipei',[[121.56,25.03],[120.3,22.6],[120.68,24.15]],'布蘭丁·波傑姆斯基|100,雅克塞爾·倫德伯格|500,布蘭登·伍德拉夫|200,德文·布克|100,腦|200,台南市長候選人|100,heat vs mavericks|100,nuggets vs warriors|200,中選會|200,thunder vs suns|100'],
+['AR','アルゼンチン','America/Argentina/Buenos_Aires',[[-58.38,-34.6],[-64.18,-31.4],[-60.65,-32.95],[-68.83,-32.89],[-65.4,-24.8]],'nestor|100,feriados de noviembre 2026|5000,infobae méxico|100,pampita|100,calendario noviembre 2026|200,impuesto|500,diego maradona|100,mdz online|100,diario el sol|1000,eric bauza|200'],
+['ZA','南アフリカ','Africa/Johannesburg',[[28.05,-26.2],[18.42,-33.92],[31.03,-29.86],[28.19,-25.75],[25.6,-33.96]],'soccer laduma|500,road safety|500,madlanga commission|2000,standard bank interview|200,united states|200,riley norton|200,hip-drop tackle ban|200,marizanne kapp|100'],
+['NG','ナイジェリア','Africa/Lagos',[[3.38,6.52],[7.49,9.06],[8.52,12],[3.9,7.38],[7,4.8]],'alex scott|100,liverpool vs porto|1000,canada|500,student|100,christian eriksen|500,el-rufai vs icpc|500,premier league kmi panel|1000,united states|1000,xabi alonso|100,benjamin netanyahu|200'],
+['EG','エジプト','Africa/Cairo',[[31.24,30.04],[29.92,31.2],[32.64,25.69],[32.9,24.09],[32.3,31.26]],'الدوري المصري|1000,دعاء اول رجب|100,egyptian premier league|100,مباريات الدوري المصري اليوم|5000,دعاء شهر رجب|200,المغرب|1000,شيرين|200,سعر البنزين اليوم|2000,مورغان روجرز|100'],
+['TR','トルコ','Europe/Istanbul',[[28.98,41.01],[32.85,39.93],[27.14,38.42],[30.7,36.9],[39.72,41]],'tüpraş|500,borrelli|200,türkiye kupası|100,rize ts|500,bayrampaşa yol çöktü|500,abdullah tırpan|2000,justin|2000,bein|1000'],
+['ID','インドネシア','Asia/Jakarta',[[106.85,-6.2],[112.75,-7.25],[98.67,3.6],[119.4,-5.15],[107.6,-6.9],[115.2,-8.65]],'alexia putellas|1000,flamengo vs atletico mineiro|200,cuaca hari ini|1000,kode redeem fc|200,dolar|2000,unai simon|200,union de santa fe|100,juventus|100,psg vs lyon|200,ashley young|100'],
+['TH','タイ','Asia/Bangkok',[[100.5,13.75],[98.98,18.79],[98.39,7.88],[102.83,16.43]],'gmmtv|100,siam paragon fire|100,แฉ|200,เก็บแผ่นดิน|200,รถเก่าแลกรถ ev|100,ไฟไหม้พารากอน|2000,weather tomorrow|5000,ราชบุรีเอฟซี|100'],
+['CA','カナダ','America/Toronto',[[-79.38,43.65],[-73.57,45.5],[-123.12,49.28],[-114.07,51.05],[-75.7,45.42],[-97.14,49.9]],'foreign policy|200,fomc|100,fed rate announcement|200,vince neil|100,stargate|100,solar system|200,lcbo|1000,fluoride|200'],
+['FR','フランス','Europe/Paris',[[2.35,48.86],[5.37,43.3],[4.84,45.76],[1.44,43.6],[-1.55,47.22]],''],
+['NL','オランダ','Europe/Amsterdam',[[4.9,52.37],[4.48,51.92],[5.12,52.09]],''],
+['SE','スウェーデン','Europe/Stockholm',[[18.07,59.33],[11.97,57.71],[13,55.6]],''],
+['PL','ポーランド','Europe/Warsaw',[[21.01,52.23],[19.94,50.06],[17.04,51.11],[18.65,54.35]],''],
+['CO','コロンビア','America/Bogota',[[-74.07,4.71],[-75.56,6.25],[-76.53,3.45],[-74.8,10.96]],''],
+['CL','チリ','America/Santiago',[[-70.67,-33.45],[-71.62,-33.05],[-70.4,-23.65],[-73.05,-36.83]],''],
+['VN','ベトナム','Asia/Ho_Chi_Minh',[[105.85,21.03],[106.7,10.78],[108.22,16.07]],''],
+['PH','フィリピン','Asia/Manila',[[120.98,14.6],[123.89,10.32],[125.6,7.07]],''],
+['KE','ケニア','Africa/Nairobi',[[36.82,-1.29],[39.67,-4.04],[34.76,-0.09]],''],
+['SA','サウジアラビア','Asia/Riyadh',[[46.68,24.71],[39.19,21.49],[50.1,26.43],[39.6,24.47]],'']
+].map(([code,name,tz,a,w])=>({code,name,tz,a,w:!w?[]:w.split(',').map(s=>{const i=s.lastIndexOf('|');return{t:s.slice(0,i),v:+s.slice(i+1)}})}));
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const proj=d3.geoOrthographic().clipAngle(90).precision(.6);
+const path=d3.geoPath(proj,ctx);
+const grat=d3.geoGraticule10();
+const DEG=Math.PI/180;
+let W=0,H=0,R=0,dpr=1,land=null,dust=[],paused=false,drag=null,resumeAt=0,hits=[];
+let rot=[0,-16];
+
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const stars=Array.from({length:420},()=>({x:rnd(),y:rnd(),r:rnd()**3*1.4+.25,a:rnd()*.6+.15,p:rnd()*6.28}));
+
+function sun(){
+  const d=Date.now()/864e5-10957.5,g=(357.529+.98560028*d)*DEG,q=280.459+.98564736*d;
+  const L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*DEG,e=(23.439-3.6e-7*d)*DEG;
+  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L));
+  const gmst=(18.697374558+24.06570982441908*d)%24;
+  let lon=(ra/DEG/15-gmst)*15;lon=((lon+540)%360)-180;
+  return[lon,dec/DEG];
+}
+let S=sun();
+const anti=()=>[S[0]>0?S[0]-180:S[0]+180,-S[1]];
+const night=p=>{const a=d3.geoDistance(p,S)/DEG;const t=Math.min(1,Math.max(0,(a-84)/14));return t*t*(3-2*t)};
+rot[0]=-(anti()[0]+35);
+
+const LOGMAX=Math.log10(5000);
+const slots=[];
+for(const c of C){
+  const k=Math.min(c.a.length,Math.max(2,Math.round(c.a.length*.7)));
+  c.next=c.w.length?k%c.w.length:0;
+  for(let i=0;i<k;i++)slots.push({c,p:c.a[i],w:c.w[i]||null,al:0,vis:1,out:false,swap:performance.now()+4e3+rnd()*14e3,pulse:0});
+}
+const nextWord=c=>{if(!c.w.length)return null;const w=c.w[c.next%c.w.length];c.next=(c.next+1)%c.w.length;return w};
+const mag=w=>Math.min(1,Math.max(0,(Math.log10(w.v)-2)/(LOGMAX-2)));
+
+function size(){
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  R=W<600?Math.min(W*.43,H*.34):Math.min(W*.36,H*.42);
+  proj.scale(R).translate([W/2,W<600?H*.5:H*.52]);
+}
+addEventListener('resize',size);size();
+
+function drawBg(t){
+  ctx.fillStyle='#03050c';ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=s.a*(reduce?1:.75+.25*Math.sin(t/1400+s.p));ctx.fillStyle='#cfd8ff';ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}
+  ctx.globalAlpha=1;
+  const[cx,cy]=proj.translate();
+  const g=ctx.createRadialGradient(cx,cy,R*.96,cx,cy,R*1.28);
+  g.addColorStop(0,'rgba(90,130,255,.28)');g.addColorStop(.35,'rgba(60,90,220,.09)');g.addColorStop(1,'rgba(40,60,180,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.28,0,7);ctx.fill();
+}
+function drawGlobe(){
+  const[cx,cy]=proj.translate();
+  const sp=proj(S),vis=d3.geoDistance(S,center())<Math.PI/2;
+  const lx=vis&&sp?sp[0]:cx+(sp?sp[0]-cx:0)*.2,ly=vis&&sp?sp[1]:cy;
+  const og=ctx.createRadialGradient(lx,ly,R*.1,cx,cy,R*1.05);
+  og.addColorStop(0,'#16285e');og.addColorStop(1,'#070d24');
+  ctx.beginPath();path({type:'Sphere'});ctx.fillStyle=og;ctx.fill();
+  ctx.beginPath();path(grat);ctx.strokeStyle='rgba(130,160,255,.07)';ctx.lineWidth=.6;ctx.stroke();
+  if(land){ctx.beginPath();path(land);ctx.fillStyle='#202d60';ctx.fill();ctx.strokeStyle='rgba(160,190,255,.3)';ctx.lineWidth=.7;ctx.stroke()}
+  const A=anti();
+  for(const[r,a]of[[96,.1],[93,.12],[90,.34]]){ctx.beginPath();path(d3.geoCircle().center(A).radius(r)());ctx.fillStyle=`rgba(1,2,10,${a})`;ctx.fill()}
+  ctx.beginPath();path({type:'Sphere'});ctx.strokeStyle='rgba(140,170,255,.35)';ctx.lineWidth=1;ctx.stroke();
+}
+const center=()=>[-rot[0],-rot[1]];
+
+function drawDust(t){
+  const c=center();ctx.fillStyle='#ffc27a';
+  for(const d of dust){
+    if(d3.geoDistance(d.p,c)>1.45)continue;
+    const n=night(d.p);if(n<.05)continue;
+    const xy=proj(d.p);
+    ctx.globalAlpha=n*d.a*(reduce?1:.65+.35*Math.sin(t/900+d.ph));
+    ctx.fillRect(xy[0],xy[1],d.r,d.r);
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawWords(t,dt){
+  const c=center(),items=[];
+  for(const s of slots){
+    if(!s.out&&!paused&&!reduce&&t>s.swap)s.out=true;
+    if(s.out&&s.al<.02){s.out=false;s.w=nextWord(s.c);s.swap=t+9e3+rnd()*16e3}
+    if(!s.w){s.al=0;continue}
+    const dist=d3.geoDistance(s.p,c);
+    const front=dist<Math.PI/2-.05;
+    if(!front){s.al=Math.max(0,s.al-dt*2);continue}
+    const cosA=Math.cos(dist),n=night(s.p),m=mag(s.w);
+    const pz=s.pulse>0?Math.sin(Math.PI*(1-s.pulse)):0;
+    const fs=Math.max(10,R*(.026+.036*m)*(.5+.5*cosA)*(1+.3*pz));
+    const xy=proj(s.p);
+    ctx.font=`700 ${fs}px "Zen Kaku Gothic New","Outfit",system-ui,sans-serif`;
+    const tw=ctx.measureText(s.w.t).width;
+    items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-3,xy[1]-fs*1.55,xy[0]+tw/2+3,xy[1]-fs*.25]});
+  }
+  items.sort((a,b)=>(b.m+b.n*.6+b.pz)-(a.m+a.n*.6+a.pz));
+  const placed=[];hits=[];
+  for(const it of items){
+    const b=it.box,clash=placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
+    const tgt=it.s.out||clash?0:1;
+    it.s.al+=(tgt-it.s.al)*Math.min(1,dt*(tgt?1.4:3));
+    if(!clash&&!it.s.out)placed.push(b);
+    if(it.s.al<.01)continue;
+    const a=it.s.al*Math.min(1,it.cosA*2.2),n=it.n,fs=it.fs;
+    ctx.globalAlpha=a*(.35+.65*n);
+    ctx.fillStyle=n>.5?'#ffd9a0':'#a9c0ff';
+    ctx.shadowColor=n>.5?'rgba(255,160,60,.95)':'rgba(120,160,255,.6)';ctx.shadowBlur=4+6*n;
+    ctx.beginPath();ctx.arc(it.x,it.y,1.4+1.6*it.m,0,7);ctx.fill();
+    if(it.s.pulse>0){
+      ctx.shadowBlur=0;ctx.globalAlpha=a*it.s.pulse*.8;ctx.strokeStyle='#ffcf8a';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.arc(it.x,it.y,(1-it.s.pulse)*fs*2.6+3,0,7);ctx.stroke();
+    }
+    ctx.shadowBlur=0;
+    const tx=Math.min(W-it.tw/2-8,Math.max(it.tw/2+8,it.x)),ty=it.y-fs*.5;
+    if(n>.3){
+      ctx.save();ctx.translate(tx,ty-fs*.32);ctx.scale(it.tw/2+fs*.9,fs*1.1);
+      const gg=ctx.createRadialGradient(0,0,0,0,0,1);
+      gg.addColorStop(0,`rgba(255,150,50,${.22*n*(1+it.pz)})`);gg.addColorStop(1,'rgba(255,150,50,0)');
+      ctx.globalAlpha=a;ctx.fillStyle=gg;ctx.beginPath();ctx.arc(0,0,1,0,7);ctx.fill();ctx.restore();
+    }
+    ctx.font=`700 ${fs}px "Zen Kaku Gothic New","Outfit",system-ui,sans-serif`;
+    ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.globalAlpha=a*(.3+.7*n);
+    const hot=it.m*.6+it.pz*.6;
+    ctx.fillStyle=n>.5?(hot>.45?'#fff1d2':'#ffc47e'):'#b8c8f5';
+    ctx.shadowColor=n>.5?'rgba(255,150,40,.85)':'rgba(110,150,255,.4)';
+    ctx.shadowBlur=Math.min(10,(n>.5?fs*.45:fs*.2)*(1+it.pz));
+    ctx.fillText(it.s.w.t,tx,ty);
+    ctx.shadowBlur=0;
+    hits.push({b:[tx-it.tw/2-3,it.box[1],tx+it.tw/2+3,it.box[3]],s:it.s});
+  }
+  ctx.globalAlpha=1;ctx.shadowBlur=0;
+  for(const s of slots)if(s.pulse>0)s.pulse=Math.max(0,s.pulse-dt/2.6);
+}
+let nextPulse=performance.now()+2500;
+function maybePulse(t){
+  if(paused||reduce||t<nextPulse)return;
+  nextPulse=t+2200+rnd()*3200;
+  const c=center(),cand=slots.filter(s=>s.al>.6&&!s.out&&s.pulse===0&&d3.geoDistance(s.p,c)<1.2&&night(s.p)>.5);
+  if(cand.length)cand[Math.floor(rnd()*cand.length)].pulse=1;
+}
+
+let last=performance.now(),lastSun=0,lastUi=0;
+function frame(t){
+  const dt=Math.min(.1,(t-last)/1000);last=t;
+  if(t-lastSun>3e4){S=sun();lastSun=t}
+  if(!paused&&!drag&&!reduce&&t>resumeAt)rot[0]+=dt*3.2;
+  proj.rotate(rot);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);
+  if(t-lastUi>1000){ui();lastUi=t}
+  requestAnimationFrame(frame);
+}
+
+const fmt=new Intl.DateTimeFormat('ja-JP',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',hour12:false});
+function ui(){
+  $('clock').firstChild.nodeValue=fmt.format(new Date());
+  const dark=C.filter(c=>night(c.a[0])>.5).map(c=>c.name);
+  const el=$('night');el.textContent='';
+  if(!dark.length){el.textContent='いま夜の国はありません';return}
+  const b=document.createElement('b');b.textContent=dark.slice(0,6).join('・')+(dark.length>6?` ほか${dark.length-6}か国`:'');
+  el.append('いま夜：',b);
+}
+
+function hitAt(x,y){for(let i=hits.length-1;i>=0;i--){const b=hits[i].b;if(x>=b[0]-4&&x<=b[2]+4&&y>=b[1]-4&&y<=b[3]+10)return hits[i].s}return null}
+const tip=$('tip');
+function showTip(s,x,y){
+  if(!s){tip.classList.remove('on');return}
+  tip.querySelector('strong').textContent=s.w.t;
+  let lt='';try{lt=new Intl.DateTimeFormat('ja-JP',{timeZone:s.c.tz,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch(e){}
+  let ago='';if(s.w.s){const m=Math.round((Date.now()-Date.parse(s.w.s))/6e4);ago=m<60?`・${Math.max(1,m)}分前から急上昇`:`・${Math.round(m/60)}時間前から急上昇`}
+  tip.querySelector('span').textContent=`${s.c.name}・現地 ${lt}・検索 ${s.w.v.toLocaleString()}件以上${ago}`;
+  tip.querySelector('em').textContent=s.w.n?s.w.n.t:'';
+  const w=tip.offsetWidth,h=tip.offsetHeight;
+  tip.style.left=Math.min(W-w-12,Math.max(12,x+14))+'px';tip.style.top=Math.min(H-h-12,Math.max(12,y+14))+'px';
+  tip.classList.add('on');
+}
+
+let idle;
+const saver=/[?&]saver\b/.test(location.search);
+if(saver)document.body.classList.add('calm');
+function wake(){if(saver)return;document.body.classList.remove('calm');clearTimeout(idle);idle=setTimeout(()=>{if(!$('info').classList.contains('on'))document.body.classList.add('calm')},4500)}
+addEventListener('keydown',e=>{wake();if(e.key===' '&&e.target===document.body){e.preventDefault();$('bPause').click()}if(e.key==='Escape'){closeInfo();pin(null)}});
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,r:rot.slice(),moved:false};cv.setPointerCapture(e.pointerId);cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{
+  wake();
+  if(drag){const k=90/R,dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;rot=[drag.r[0]+dx*k,Math.max(-70,Math.min(70,drag.r[1]-dy*k))];showTip(null);return}
+  showTip(hitAt(e.clientX,e.clientY),e.clientX,e.clientY);
+});
+const end=e=>{if(!drag)return;const moved=drag.moved;drag=null;cv.classList.remove('drag');resumeAt=performance.now()+2500;if(!moved){const s=hitAt(e.clientX,e.clientY);showTip(null);pin(s,e.clientX,e.clientY);if(s)s.pulse=1}};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('pointerleave',()=>{if(!drag)showTip(null)});
+
+const card=$('card');
+function pin(s,x,y){
+  if(!s){card.classList.remove('on');return}
+  card.querySelector('strong').textContent=s.w.t;
+  card.querySelector('span').textContent=`${s.c.name}・検索 ${s.w.v.toLocaleString()}件以上`;
+  const g=card.querySelector('.g');g.href='https://www.google.com/search?q='+encodeURIComponent(s.w.t);
+  const n=card.querySelector('.n');
+  if(s.w.n&&/^https?:\/\//.test(s.w.n.u)){n.href=s.w.n.u;n.textContent=s.w.n.t+(s.w.n.src?`（${s.w.n.src}）`:'');n.hidden=false}else n.hidden=true;
+  card.classList.add('on');
+  const w=card.offsetWidth,h=card.offsetHeight;
+  card.style.left=Math.min(W-w-12,Math.max(12,x-w/2))+'px';card.style.top=Math.min(H-h-12,Math.max(12,y+18))+'px';
+}
+$('cardX').onclick=()=>pin(null);
+$('bPause').onclick=()=>{paused=!paused;$('bPause').setAttribute('aria-pressed',paused);$('bPause').textContent=paused?'再生':'一時停止'};
+$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('bFull').textContent='全画面は使えません'}};
+function closeInfo(){$('info').classList.remove('on');$('bInfo').setAttribute('aria-pressed','false');wake()}
+$('bInfo').onclick=()=>{const on=$('info').classList.toggle('on');$('bInfo').setAttribute('aria-pressed',on);wake()};
+$('bClose').onclick=closeInfo;
+
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+const kv=v=>v>=10000?(v/10000)+'万':v>=1000?(v/1000)+'千':v;
+function renderList(){$('list').innerHTML=C.filter(c=>c.w.length).map(c=>{const top=c.w.slice().sort((a,b)=>b.v-a.v);return`<div class="row"><b>${esc(c.name)}</b><span>${top.map(w=>`${esc(w.t)} <i>${kv(w.v)}+</i>`).join('、')}</span></div>`}).join('')}
+renderList();
+
+let updated=null,live=false;
+function liveText(){
+  const el=$('live');
+  if(!live){el.textContent='（いまは保存済みのサンプルを表示中）';return}
+  const m=Math.max(0,Math.round((Date.now()-updated)/6e4));
+  el.textContent=m<1?'最終更新：たったいま':m<60?`最終更新：${m}分前`:`最終更新：${Math.floor(m/60)}時間${m%60}分前`;
+}
+async function loadTrends(){
+  try{
+    const r=await fetch('trends.json?'+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    const t=Date.parse(d.updated);
+    if(!d.countries||!t)throw new Error('bad data');
+    for(const c of C){
+      const e=d.countries[c.code];
+      if(!e||!Array.isArray(e.w)||!e.w.length)continue;
+      c.w=e.w.filter(w=>w&&typeof w.t==='string'&&w.t).map(w=>({t:String(w.t).slice(0,60),v:+w.v||100,s:typeof w.s==='string'?w.s:null,n:w.n&&typeof w.n.t==='string'&&typeof w.n.u==='string'?{t:String(w.n.t),u:String(w.n.u),src:String(w.n.src||'')}:null}));
+      c.next=0;
+      for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
+    }
+    updated=t;live=true;renderList();
+  }catch(e){}
+  liveText();
+}
+loadTrends();setInterval(loadTrends,5*60e3);setInterval(liveText,60e3);
+
+async function loadLand(){
+  try{
+    const m=await import('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json/+esm');
+    const topo=m.default||m;
+    land=topojson.feature(topo,topo.objects.land);
+    let n=0;
+    while(dust.length<900&&n<9000){n++;const p=[rnd()*360-180,Math.asin(rnd()*1.7-.85)/DEG];if(d3.geoContains(land,p))dust.push({p,a:.25+rnd()*.5,r:rnd()<.12?1.6:.9,ph:rnd()*6.28})}
+    $('load').textContent='';
+  }catch(e){$('load').textContent='（地形データを読み込めませんでした。ワードはそのまま表示しています）'}
+}
+ui();if(!saver)wake();loadLand();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
