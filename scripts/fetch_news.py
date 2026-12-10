@@ -236,6 +236,8 @@ def build_clusters(event_rows, gkg_rows, ng):
 def merge(prev, fresh, now):
     stories = {}
     for s in prev:
+        if ":" in str(s.get("k", "")):
+            continue                              # 旧方式（記事の地名で束ねた版）のデータは引き継がない
         s = dict(s)
         s["score"] = s.get("score", 0) * DECAY
         stories[s["k"]] = s
