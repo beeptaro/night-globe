@@ -157,7 +157,7 @@ def file_meta(lang, names):
 
 
 # ---- 2枚目の写真：記事内の画像から、風景・建築らしい横長の写真を1枚選ぶ ----
-EXTRA_BUDGET = 45
+EXTRA_BUDGET = 110
 JUNK = re.compile(r"(icon|symbol|commons-logo|wiki|disambig|edit-clear|question|ambox|crystal|nuvola|pictogram|diagram|chart|graph|population|climate|seal|banner|poster|cover|stamp|coin|banknote|ticket|mascot|statue_of_[A-Z]|bust|_\d{4}_\d{2}_\d{2}_\d+\.jpe?g$)", re.I)
 PEOPLE = re.compile(r"(people|portrait|politician|mayor|governor|president|minister|footballer|player|singer|actor|actress|births|deaths|men of|women of|persons|human|crowd|protest|festival participants)", re.I)
 GOOD = re.compile(r"(skyline|panorama|view|vista|aerial|night|street|avenue|square|plaza|platz|piazza|cathedral|church|temple|shrine|mosque|castle|palace|tower|bridge|harbo|port|river|beach|old[_ ]town|market|station|downtown|centre|center|district|park|gate|fort)", re.I)
@@ -239,6 +239,9 @@ def add_extras(out):
                 pickx = {"u": tu, "a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
                 break
             out[k]["x"] = [pickx] if pickx else []
+    for k in todo[:12]:
+        x = out[k].get("x") or []
+        print("   2枚目", k, x[0]["u"].rsplit("/", 1)[-1][:70] if x else "-")
     print(f"2枚目: 今回 {len(todo)}件照会 / 2枚目あり {sum(1 for v in out.values() if v.get('x'))}件")
 
 
