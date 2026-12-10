@@ -1023,7 +1023,7 @@ const PHOTO=(()=>{
     const w=s.w,c=s.c,keys=[];
     if((c.news||c.park)&&w.p&&w.p.t)keys.push(`w:${w.p.l}:${w.p.t}`);
     if(!c.news&&!c.park&&B.place)keys.push('g:'+B.place.name);
-    for(const k of keys){const v=db[k];if(v&&typeof v.u==='string'&&v.u.startsWith('https://upload.wikimedia.org/'))return v}
+    for(const k of keys){const v=db[k];if(v&&typeof v.u==='string'&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(v.u))return v}
     return null;
   }
   function show(s,label){

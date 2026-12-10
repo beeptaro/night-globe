@@ -23,7 +23,7 @@ from pathlib import Path
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 RETRY_MISS = 7 * 86400
-VER = 8
+VER = 9
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
@@ -97,7 +97,7 @@ def pages_for(lang, titles):
     return out
 
 
-def pick(page, near):
+def pick(page, near, lang="ja"):
     """使える代表画像なら (ファイル名, thumbnail) を返す"""
     if not page or page.get("missing") or "disambiguation" in (page.get("pageprops") or {}):
         return None
@@ -105,8 +105,10 @@ def pick(page, near):
         co = (page.get("coordinates") or [None])[0]
         if co and dist_km(near, (co["lon"], co["lat"])) > 60:
             return None
+        if not co and lang != "ja":           # 英語表記で引いた記事は座標で同じ街か確かめる
+            return None
     name, th = page.get("pageimage"), page.get("thumbnail")
-    if not name or not th or BAD.search(name) or not str(th.get("source", "")).startswith("https://upload.wikimedia.org/"):
+    if not name or not th or BAD.search(name) or not re.match(r"https://(upload|thumb)\.wikimedia\.org/", str(th.get("source", ""))):
         return None
     return name, th
 
@@ -184,7 +186,7 @@ def main():
     out, todo = {}, {}
     for k, v in want.items():
         old = prev.get(k)
-        if isinstance(old, dict) and (old.get("u") or (old.get("v") == VER and now - old.get("_t", 0) < RETRY_MISS)):
+        if isinstance(old, dict) and old.get("v") == VER and (old.get("u") or now - old.get("_t", 0) < RETRY_MISS):
             out[k] = old
         else:
             todo[k] = v
@@ -201,10 +203,7 @@ def main():
         for lang, items in bylang.items():
             pages = pages_for(lang, list(dict.fromkeys(t for _, t in items)))
             for k, t in items:
-                if k in ("g:東京", "g:ロンドン", "g:ニューヨーク"):
-                    pg = pages.get(t) or {}
-                    print(f"  [debug] {k} {lang}:{t} -> {pg.get('title')} img={pg.get('pageimage')} th={bool(pg.get('thumbnail'))} co={pg.get('coordinates')} pp={pg.get('pageprops')} miss={pg.get('missing')} n={len(pages)} th={pg.get('thumbnail')} near={todo[k][1]} pick={pick(pg, todo[k][1]) is not None}")
-                hit = pick(pages.get(t), todo[k][1])
+                hit = pick(pages.get(t), todo[k][1], lang)
                 if hit:
                     chosen[k] = (lang, hit[0], hit[1])
 
@@ -215,7 +214,7 @@ def main():
         c = chosen.get(k)
         m = c and metas.get(c[0], {}).get(c[1].replace(" ", "_"))
         if c and m:
-            out[k] = {"u": c[2]["source"], "w": c[2].get("width"), "h": c[2].get("height"), **m}
+            out[k] = {"u": c[2]["source"], "w": c[2].get("width"), "h": c[2].get("height"), **m, "v": VER}
         else:
             out[k] = {"_t": int(now), "v": VER}
 
