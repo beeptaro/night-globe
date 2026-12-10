@@ -71,7 +71,15 @@ def get_json(url, timeout=20):
     return json.loads(body)
 
 
-def park_status(pid):
+def local_hour(tz):
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo(tz)).hour
+    except Exception:  # noqa: BLE001
+        return 12
+
+
+def park_status(pid, tz):
     """稼働中アトラクション数と待ち時間の要約（待ち時間は今は画面に出さず、保存だけしておく）"""
     d = get_json(QT_URL.format(id=pid))
     rides = list(d.get("rides") or [])
@@ -80,8 +88,18 @@ def park_status(pid):
     open_rides = [r for r in rides if r.get("is_open")]
     top = sorted(open_rides, key=lambda r: -(r.get("wait_time") or 0))[:3]
     last = max((r.get("last_updated") or "" for r in rides), default="")
+    fresh = False
+    try:
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(last.replace("Z", "+00:00"))
+        fresh = age.total_seconds() < 3 * 3600
+    except ValueError:
+        pass
+    h = local_hour(tz)
+    # 夜中に一部のアトラクションだけ「稼働」と残っていることがあるので、割合・時刻・鮮度で判定する
+    is_open = (len(open_rides) >= max(OPEN_MIN_RIDES, 0.3 * len(rides))
+               and 7 <= h <= 23 and fresh)
     return {
-        "open": len(open_rides) >= OPEN_MIN_RIDES,
+        "open": is_open,
         "rides_open": len(open_rides), "rides_total": len(rides),
         "waits": [{"name": str(r.get("name", ""))[:60], "min": int(r.get("wait_time") or 0)} for r in top],
         "qt_updated": last,
@@ -93,7 +111,14 @@ def resort_news(query, ng):
         "query": query, "mode": "artlist", "format": "json",
         "maxrecords": "25", "timespan": "7d", "sort": "datedesc",
     })
-    d = get_json(DOC_URL + q, timeout=30)
+    import urllib.request
+    req = urllib.request.Request(DOC_URL + q, headers={"User-Agent": ft.UA})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        body = r.read().decode("utf-8", "replace")
+    try:
+        d = json.loads(body)
+    except ValueError:
+        raise RuntimeError("GDELT応答がJSONではありません: " + body.strip()[:140])
     out, seen = [], set()
     for a in d.get("articles") or []:
         t = ft.clean(a.get("title"))
@@ -153,6 +178,7 @@ def main():
                 refreshed += 1
             except Exception as e:  # noqa: BLE001 — 次の回にまた試す
                 print(f"[news] {code}: {e}", file=sys.stderr)
+                by_code[code]["err"] = f"{type(e).__name__}: {str(e)[:160]}"
             time.sleep(6)               # GDELT DOC API へは間隔をあけて問い合わせる
 
     parks = []
@@ -166,7 +192,7 @@ def main():
                 p[k] = old[k]
         if not a.offline:
             try:
-                p.update(park_status(pid))
+                p.update(park_status(pid, tz))
                 p["status_at"] = now
             except Exception as e:  # noqa: BLE001
                 print(f"[status] {pid}: {e}", file=sys.stderr)
