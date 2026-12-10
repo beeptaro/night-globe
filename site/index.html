@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>夜の検索地球儀</title>
-<meta name="claude:search" content="A live, slowly turning green-phosphor wireframe globe, styled like a retro computer terminal, where each country's trending search words glow on the night side. The real day-night terminator follows the current time, and a Nixie tube clock glows in the corner. Drag to spin, hover a word for its country, local time and search volume, click for related news. Works as a full-screen screensaver, like a CRT radar display or a vintage mission-control monitor.">
+<title>世界検索ブリーフィング</title>
+<meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. A Nixie tube clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&family=Oswald:wght@200;300&display=swap">
 <style>
@@ -32,9 +32,9 @@ body{background:var(--bg);color:var(--ink);font:20px/1.3 "VT323","DotGothic16",u
 body.calm .ui,body.calm .fade{opacity:0;pointer-events:none}
 body.calm #cv{cursor:none}
 
-.head{top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));max-width:min(470px,calc(100% - 48px))}
+.head{top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));max-width:min(560px,calc(100% - 48px))}
 .head .sys{color:var(--dim);font-size:18px;margin:0 0 2px}
-.head h1{font:400 clamp(30px,3.6vw,44px)/1.05 "DotGothic16",monospace;color:var(--hi);margin:0 0 8px;text-shadow:0 0 10px rgba(57,255,122,.7)}
+.head h1{font:400 clamp(26px,3vw,40px)/1.05 "DotGothic16",monospace;color:var(--hi);margin:0 0 8px;text-shadow:0 0 10px rgba(57,255,122,.7)}
 .head p{margin:0;color:var(--ink);font:15px/1.6 "DotGothic16",monospace}
 .head #live{color:var(--ph)}
 .head #load{color:var(--hi)}
@@ -42,9 +42,9 @@ body.calm #cv{cursor:none}
 @keyframes blink{50%{opacity:0}}
 </style>
 <header class="ui head">
-<p class="sys">&gt; night_globe --live --countries 30</p>
-<h1>夜の検索地球儀</h1>
-<p>世界30か国の急上昇ワードを受信中。夜の側にある国ほど明るく灯ります。昼夜の境界線はいまの太陽の位置です。<span id="live"></span> <span id="load">地形データ読込中</span><span class="cur"></span></p>
+<p class="sys">&gt; signal_room --live --sectors 30</p>
+<h1>世界検索ブリーフィング</h1>
+<p>世界30か国の急上昇ワードを受信中。注目のシグナルを順に解析します。<span id="live"></span> <span id="load">地形データ読込中</span><span class="cur"></span></p>
 </header>
 
 <style>
@@ -59,7 +59,7 @@ body.calm .nixie{opacity:.85}
 .dots i{width:7px;height:7px;border-radius:50%;background:#ffb070;box-shadow:0 0 4px #ff9a3c,0 0 10px #ff6a00}
 .nx-label{font:15px "VT323",monospace;color:rgba(255,170,110,.7);align-self:center;margin:0 2px 8px 6px;writing-mode:vertical-rl;letter-spacing:.1em}
 .night{color:var(--dim);font:15px/1.5 "DotGothic16",monospace;margin-top:10px;max-width:52ch}
-.night b{color:var(--ph);font-weight:400}
+.night b{color:var(--ph);font-weight:400;font-variant-numeric:tabular-nums}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .btns button{white-space:nowrap;font:20px "VT323","DotGothic16",monospace;color:var(--ph);background:rgba(1,14,6,.75);border:1px solid var(--line);border-radius:0;min-height:44px;padding:0 14px;cursor:pointer;text-shadow:0 0 6px rgba(57,255,122,.5)}
 .btns button::before{content:"[ "}.btns button::after{content:" ]"}
@@ -78,7 +78,7 @@ body.calm .nixie{opacity:.85}
 <footer class="foot">
 <div>
 <div class="nixie" id="clock" role="timer" aria-label="現在時刻"></div>
-<div class="night fade" id="night">&nbsp;</div>
+<div class="night fade" id="night" title="SECTORS=受信中の国 / SIGNALS=受信ワード数 / BRIEFED=解析した数 / OP TIME=このページを開いてからの時間">&nbsp;</div>
 </div>
 <div class="btns fade">
 <button id="bBrief" aria-pressed="true">ブリーフィング</button>
@@ -106,6 +106,7 @@ body.calm .nixie{opacity:.85}
 #dossier .links a::before{content:"→ "}
 #dossier .links a:hover{background:var(--ph);color:var(--bg);text-shadow:none}
 #dossier .links a[hidden]{display:none}
+#dossier .links .hint{color:var(--dim);font-size:13px}
 #dossier .recon{position:relative;height:172px;margin:8px 12px 0;overflow:hidden;background:#000;border:1px solid var(--line)}
 #dossier .tiles{position:absolute;inset:0;filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(4.5) brightness(1.15) contrast(1.25);opacity:0;transition:opacity .6s}
 #dossier .recon.ok .tiles{opacity:1}
@@ -124,7 +125,7 @@ body.calm .nixie{opacity:.85}
 #dossier .rcmsg{position:absolute;inset:0;display:grid;place-items:center;z-index:2;font:20px "VT323",monospace;color:var(--dim)}
 #dossier .recon.ok .rcmsg{display:none}
 body.brief .head{opacity:.35}
-@media(max-width:600px){#dossier .recon{height:112px}#dossier .br{display:none}#dossier dd.big{font-size:19px}#dossier{max-height:44%;font-size:13px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
+@media(max-width:600px){#dossier dd.prof{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#dossier .recon{height:112px}#dossier .br{display:none}#dossier dd.big{font-size:19px}#dossier{max-height:44%;font-size:13px;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;width:auto;transform:translateY(-12px)}#dossier.on{transform:none}#dossier dl{grid-template-columns:5.4em minmax(0,1fr)}body.brief .head{opacity:0}}
 </style>
 <aside id="dossier" aria-live="polite" aria-label="調査ファイル">
 <div class="dh"><b id="dsId">INTERCEPT 001</b><span class="rec">● REC</span></div>
@@ -150,7 +151,7 @@ body.brief .head{opacity:.35}
 </style>
 <aside id="info" aria-label="ワード一覧">
 <button id="bClose">[ 閉じる ]</button>
-<h2>受信中のワード</h2>
+<h2>受信中のシグナル</h2>
 <p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
 <div id="list"></div>
 </aside>
@@ -194,6 +195,49 @@ const C=[
 ['KE','ケニア','Africa/Nairobi',[[36.82,-1.29],[39.67,-4.04],[34.76,-0.09]],''],
 ['SA','サウジアラビア','Asia/Riyadh',[[46.68,24.71],[39.19,21.49],[50.1,26.43],[39.6,24.47]],'']
 ].map(([code,name,tz,a,w])=>({code,name,tz,a,w:!w?[]:w.split(',').map(s=>{const i=s.lastIndexOf('|');return{t:s.slice(0,i),v:+s.slice(i+1)}})}));
+
+/* 地名辞書：各国の先頭は「国の代表地点」。ワードやWikipediaの見出しに地名が入っていれば、その都市を位置とする */
+const GAZ={
+JP:[[139.69,35.69,'東京','tokyo|東京'],[135.50,34.69,'大阪','osaka|大阪'],[141.35,43.06,'札幌','sapporo|札幌|北海道'],[130.40,33.59,'福岡','fukuoka|福岡'],[140.87,38.27,'仙台','sendai|仙台'],[136.91,35.18,'名古屋','nagoya|名古屋'],[135.77,35.01,'京都','kyoto|京都'],[139.64,35.44,'横浜','yokohama|横浜'],[135.20,34.69,'神戸','kobe|神戸'],[132.46,34.39,'広島','hiroshima|広島'],[127.68,26.21,'那覇','naha|那覇|沖縄'],[139.04,37.92,'新潟','niigata|新潟'],[136.66,36.56,'金沢','kanazawa|金沢']],
+US:[[-77.04,38.90,'ワシントンD.C.','washington dc|washington d.c.'],[-74.01,40.71,'ニューヨーク','new york|nyc|brooklyn|manhattan|knicks|yankees'],[-118.24,34.05,'ロサンゼルス','los angeles|lakers|dodgers'],[-87.63,41.88,'シカゴ','chicago'],[-95.37,29.76,'ヒューストン','houston'],[-96.80,32.78,'ダラス','dallas|mavericks'],[-80.19,25.76,'マイアミ','miami'],[-122.33,47.61,'シアトル','seattle'],[-122.42,37.77,'サンフランシスコ','san francisco|warriors|49ers'],[-71.06,42.36,'ボストン','boston|celtics'],[-84.39,33.75,'アトランタ','atlanta'],[-104.99,39.74,'デンバー','denver|nuggets'],[-112.07,33.45,'フェニックス','phoenix|suns'],[-115.14,36.17,'ラスベガス','las vegas|vegas'],[-75.17,39.95,'フィラデルフィア','philadelphia|eagles|76ers'],[-83.05,42.33,'デトロイト','detroit'],[-90.07,29.95,'ニューオーリンズ','new orleans'],[-97.52,35.47,'オクラホマシティ','oklahoma city|thunder']],
+GB:[[-0.13,51.51,'ロンドン','london|arsenal|chelsea|tottenham'],[-2.24,53.48,'マンチェスター','manchester'],[-1.90,52.48,'バーミンガム','birmingham'],[-2.98,53.41,'リバプール','liverpool|everton'],[-1.55,53.80,'リーズ','leeds'],[-4.25,55.86,'グラスゴー','glasgow|celtic|rangers'],[-3.19,55.95,'エディンバラ','edinburgh'],[-2.59,51.45,'ブリストル','bristol'],[-3.18,51.48,'カーディフ','cardiff'],[-5.93,54.60,'ベルファスト','belfast'],[-1.61,54.98,'ニューカッスル','newcastle'],[-0.08,53.57,'グリムズビー','grimsby'],[-0.75,51.63,'ハイ・ウィコム','wycombe']],
+DE:[[13.40,52.52,'ベルリン','berlin'],[11.58,48.14,'ミュンヘン','münchen|munchen|munich|bayern'],[9.99,53.55,'ハンブルク','hamburg'],[6.96,50.94,'ケルン','köln|koln|cologne'],[8.68,50.11,'フランクフルト','frankfurt'],[9.18,48.78,'シュトゥットガルト','stuttgart'],[6.77,51.23,'デュッセルドルフ','düsseldorf|dusseldorf'],[7.47,51.51,'ドルトムント','dortmund|bvb'],[12.37,51.34,'ライプツィヒ','leipzig'],[13.74,51.05,'ドレスデン','dresden'],[9.46,52.50,'ノイシュタット','rübenberge']],
+FR:[[2.35,48.86,'パリ','paris|psg'],[5.37,43.30,'マルセイユ','marseille'],[4.84,45.76,'リヨン','lyon'],[1.44,43.60,'トゥールーズ','toulouse'],[-1.55,47.22,'ナント','nantes'],[7.75,48.58,'ストラスブール','strasbourg'],[-0.58,44.84,'ボルドー','bordeaux'],[3.06,50.63,'リール','lille'],[7.26,43.70,'ニース','ogc nice'],[3.88,43.61,'モンペリエ','montpellier'],[-1.68,48.11,'レンヌ','rennes']],
+IT:[[12.50,41.90,'ローマ','roma|rome|lazio'],[9.19,45.46,'ミラノ','milano|milan'],[14.27,40.85,'ナポリ','napoli|naples'],[7.69,45.07,'トリノ','torino|turin|juventus'],[13.36,38.12,'パレルモ','palermo'],[11.26,43.77,'フィレンツェ','firenze|florence|fiorentina'],[12.33,45.44,'ヴェネツィア','venezia|venice'],[11.34,44.49,'ボローニャ','bologna'],[8.93,44.41,'ジェノヴァ','genova|genoa']],
+ES:[[-3.70,40.42,'マドリード','madrid'],[2.17,41.39,'バルセロナ','barcelona|barça|barca'],[-5.98,37.39,'セビリア','sevilla|seville|betis'],[-0.38,39.47,'バレンシア','valencia'],[-2.93,43.26,'ビルバオ','bilbao'],[-4.42,36.72,'マラガ','málaga|malaga'],[-0.88,41.65,'サラゴサ','zaragoza'],[2.65,39.57,'パルマ','mallorca|palma de mallorca']],
+NL:[[4.90,52.37,'アムステルダム','amsterdam|ajax'],[4.48,51.92,'ロッテルダム','rotterdam|feyenoord'],[5.12,52.09,'ユトレヒト','utrecht'],[4.30,52.07,'ハーグ','den haag|the hague'],[5.47,51.44,'アイントホーフェン','eindhoven|psv']],
+SE:[[18.07,59.33,'ストックホルム','stockholm'],[11.97,57.71,'ヨーテボリ','göteborg|goteborg|gothenburg'],[13.00,55.60,'マルメ','malmö|malmo'],[17.64,59.86,'ウプサラ','uppsala']],
+PL:[[21.01,52.23,'ワルシャワ','warszawa|warsaw|legia'],[19.94,50.06,'クラクフ','kraków|krakow'],[17.04,51.11,'ヴロツワフ','wrocław|wroclaw'],[18.65,54.35,'グダニスク','gdańsk|gdansk'],[16.93,52.41,'ポズナン','poznań|poznan'],[19.46,51.76,'ウッチ','łódź|lodz']],
+TR:[[32.85,39.93,'アンカラ','ankara'],[28.98,41.01,'イスタンブール','istanbul|i̇stanbul|bayrampaşa|galatasaray|fenerbahçe|beşiktaş'],[27.14,38.42,'イズミル','izmir|i̇zmir'],[30.71,36.90,'アンタルヤ','antalya'],[29.06,40.19,'ブルサ','bursa'],[39.72,41.00,'トラブゾン','trabzon'],[40.52,41.02,'リゼ','rize'],[35.32,37.00,'アダナ','adana']],
+BR:[[-47.88,-15.79,'ブラジリア','brasília|brasilia'],[-46.63,-23.55,'サンパウロ','são paulo|sao paulo|corinthians|palmeiras'],[-43.17,-22.91,'リオデジャネイロ','rio de janeiro|flamengo|fluminense|botafogo'],[-43.94,-19.92,'ベロオリゾンテ','belo horizonte|atlético mineiro|atletico mineiro|cruzeiro'],[-38.50,-12.97,'サルヴァドール','salvador'],[-38.54,-3.73,'フォルタレザ','fortaleza'],[-34.88,-8.05,'レシフェ','recife'],[-51.23,-30.03,'ポルトアレグレ','porto alegre|grêmio|gremio'],[-60.02,-3.12,'マナウス','manaus'],[-49.27,-25.43,'クリチバ','curitiba'],[-46.88,-23.19,'ジュンジアイ','jundiaí|jundiai']],
+AR:[[-58.38,-34.60,'ブエノスアイレス','buenos aires|boca juniors|river plate'],[-64.18,-31.42,'コルドバ','córdoba|cordoba'],[-60.64,-32.95,'ロサリオ','rosario'],[-68.83,-32.89,'メンドーサ','mendoza|mdz'],[-60.70,-31.63,'サンタフェ','santa fe'],[-57.95,-34.92,'ラプラタ','la plata'],[-65.41,-24.78,'サルタ','salta'],[-57.56,-38.00,'マルデルプラタ','mar del plata']],
+MX:[[-99.13,19.43,'メキシコシティ','ciudad de méxico|cdmx|mexico city'],[-103.35,20.67,'グアダラハラ','guadalajara|chivas'],[-100.31,25.69,'モンテレイ','monterrey|rayados|tigres'],[-98.20,19.04,'プエブラ','puebla'],[-117.04,32.51,'ティフアナ','tijuana'],[-86.85,21.16,'カンクン','cancún|cancun'],[-89.59,20.97,'メリダ','mérida|merida'],[-99.23,18.92,'クエルナバカ','morelos|cuernavaca']],
+CO:[[-74.07,4.71,'ボゴタ','bogotá|bogota'],[-75.56,6.25,'メデジン','medellín|medellin'],[-76.53,3.45,'カリ','cali'],[-74.80,10.96,'バランキージャ','barranquilla'],[-75.51,10.39,'カルタヘナ','cartagena']],
+CL:[[-70.67,-33.45,'サンティアゴ','santiago'],[-71.62,-33.05,'バルパライソ','valparaíso|valparaiso|viña del mar'],[-70.40,-23.65,'アントファガスタ','antofagasta'],[-73.05,-36.83,'コンセプシオン','concepción|concepcion']],
+CA:[[-75.70,45.42,'オタワ','ottawa'],[-79.38,43.65,'トロント','toronto|raptors|maple leafs'],[-73.57,45.50,'モントリオール','montréal|montreal|canadiens'],[-123.12,49.28,'バンクーバー','vancouver|canucks'],[-114.07,51.05,'カルガリー','calgary'],[-113.49,53.55,'エドモントン','edmonton|oilers'],[-97.14,49.90,'ウィニペグ','winnipeg'],[-71.21,46.81,'ケベック・シティ','québec city|quebec city']],
+IN:[[77.21,28.61,'デリー','delhi|दिल्ली'],[72.88,19.08,'ムンバイ','mumbai|मुंबई'],[77.59,12.97,'ベンガルール','bengaluru|bangalore'],[88.36,22.57,'コルカタ','kolkata'],[80.27,13.08,'チェンナイ','chennai|சென்னை'],[78.49,17.39,'ハイデラバード','hyderabad'],[72.57,23.02,'アーメダバード','ahmedabad'],[73.86,18.52,'プネー','pune'],[75.79,26.91,'ジャイプル','jaipur'],[80.95,26.85,'ラクナウ','lucknow']],
+KR:[[126.98,37.57,'ソウル','서울|seoul'],[129.08,35.18,'釜山','부산|busan'],[126.71,37.46,'仁川','인천|incheon'],[128.60,35.87,'大邱','대구|daegu'],[127.38,36.35,'大田','대전|daejeon'],[126.85,35.16,'光州','광주|gwangju'],[127.03,37.26,'水原','수원|suwon'],[126.53,33.50,'済州','제주|jeju']],
+TW:[[121.56,25.03,'台北','台北|臺北|taipei'],[120.30,22.63,'高雄','高雄|kaohsiung'],[120.68,24.15,'台中','台中|臺中|taichung'],[120.21,22.99,'台南','台南|臺南|tainan'],[120.97,24.80,'新竹','新竹|hsinchu'],[121.30,24.99,'桃園','桃園|taoyuan']],
+TH:[[100.50,13.76,'バンコク','bangkok|กรุงเทพ|siam paragon|พารากอน'],[98.98,18.79,'チェンマイ','chiang mai|เชียงใหม่'],[98.39,7.88,'プーケット','phuket|ภูเก็ต'],[100.88,12.93,'パタヤ','pattaya|พัทยา'],[102.83,16.43,'コンケン','khon kaen|ขอนแก่น'],[99.81,13.54,'ラーチャブリー','ratchaburi|ราชบุรี']],
+VN:[[105.85,21.03,'ハノイ','hà nội|ha noi|hanoi'],[106.70,10.78,'ホーチミン','hồ chí minh|ho chi minh|sài gòn|saigon'],[108.22,16.07,'ダナン','đà nẵng|da nang'],[106.68,20.86,'ハイフォン','hải phòng|hai phong'],[107.59,16.46,'フエ','huế']],
+PH:[[120.98,14.60,'マニラ','manila|maynila'],[121.04,14.68,'ケソン市','quezon city'],[123.89,10.32,'セブ','cebu'],[125.61,7.07,'ダバオ','davao']],
+ID:[[106.85,-6.21,'ジャカルタ','jakarta|persija'],[112.75,-7.25,'スラバヤ','surabaya|persebaya'],[107.61,-6.91,'バンドン','bandung|persib'],[98.67,3.60,'メダン','medan'],[119.43,-5.15,'マカッサル','makassar'],[115.22,-8.65,'バリ','bali|denpasar'],[110.37,-7.80,'ジョグジャカルタ','yogyakarta|jogja'],[110.42,-6.97,'スマラン','semarang']],
+AU:[[149.13,-35.28,'キャンベラ','canberra'],[151.21,-33.87,'シドニー','sydney|parramatta'],[144.96,-37.81,'メルボルン','melbourne'],[153.03,-27.47,'ブリスベン','brisbane'],[115.86,-31.95,'パース','perth'],[138.60,-34.93,'アデレード','adelaide'],[130.84,-12.46,'ダーウィン','darwin'],[147.33,-42.88,'ホバート','hobart|tasmania'],[153.40,-28.02,'ゴールドコースト','gold coast']],
+ZA:[[28.19,-25.75,'プレトリア','pretoria|tshwane'],[28.05,-26.20,'ヨハネスブルグ','johannesburg|joburg|soweto'],[18.42,-33.92,'ケープタウン','cape town'],[31.03,-29.86,'ダーバン','durban'],[25.60,-33.96,'グケベラ','gqeberha|port elizabeth'],[26.21,-29.12,'ブルームフォンテーン','bloemfontein']],
+NG:[[7.49,9.06,'アブジャ','abuja'],[3.38,6.52,'ラゴス','lagos'],[8.52,12.00,'カノ','kano'],[3.90,7.38,'イバダン','ibadan'],[7.01,4.82,'ポートハーコート','port harcourt'],[7.44,10.52,'カドゥナ','kaduna']],
+KE:[[36.82,-1.29,'ナイロビ','nairobi'],[39.67,-4.04,'モンバサ','mombasa'],[34.76,-0.09,'キスム','kisumu'],[36.07,-0.30,'ナクル','nakuru']],
+EG:[[31.24,30.04,'カイロ','cairo|القاهرة'],[29.92,31.20,'アレクサンドリア','alexandria|الإسكندرية|الاسكندرية'],[31.21,30.01,'ギザ','giza|الجيزة'],[32.64,25.69,'ルクソール','luxor|الأقصر'],[32.90,24.09,'アスワン','aswan|أسوان'],[32.30,31.26,'ポートサイド','port said|بورسعيد'],[34.33,27.92,'シャルム・エル・シェイク','sharm|شرم الشيخ']],
+SA:[[46.68,24.71,'リヤド','riyadh|الرياض|al hilal|الهلال|al nassr|النصر'],[39.19,21.49,'ジッダ','jeddah|جدة'],[39.83,21.42,'メッカ','mecca|makkah|مكة'],[39.61,24.47,'メディナ','medina|madinah|المدينة المنورة'],[50.10,26.43,'ダンマーム','dammam|الدمام']]
+};
+const nrm=t=>String(t||'').normalize('NFKC').toLowerCase();
+const LATIN=/^[a-z0-9à-öø-ÿāăąćčďđēėęěğīıįłńňōőœřśşšţťūůűųźżžǎ.' -]+$/;
+for(const k in GAZ)GAZ[k]=GAZ[k].map(([lon,lat,name,al])=>({p:[lon,lat],name,al:al.split('|').map(a=>{a=nrm(a);return LATIN.test(a)?new RegExp('(^|[^\\p{L}\\p{N}])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}\\p{N}])','u'):a})}));
+function resolvePlace(c,w){
+  const list=GAZ[c.code];if(!list)return{p:c.a[0],name:c.name,how:'est'};
+  const hay=nrm(w.t+' '+(w.p?w.p.t:''));
+  for(const city of list)for(const a of city.al)if(typeof a==='string'?hay.includes(a):a.test(hay))return{p:city.p,name:city.name,how:'match'};
+  return{p:list[0].p,name:list[0].name,how:'est'};
+}
 
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -302,7 +346,7 @@ function drawWords(t,dt){
     it.s.al+=(tgt-it.s.al)*Math.min(1,dt*(tgt?1.4:3));
     if(!clash&&!it.s.out)placed.push(b);
     if(it.s.al<.01)continue;
-    const a=it.s.al*Math.min(1,it.cosA*2.2)*(tgtS&&it.s!==tgtS?.32:1),n=tgtS===it.s?1:it.n,fs=it.fs,lit=n>.5;
+    const a=it.s.al*Math.min(1,Math.max(0,(it.cosA-.12)*2.6))*(tgtS&&it.s!==tgtS?.32:1),n=tgtS===it.s?1:it.n,fs=it.fs,lit=n>.5;
     const mk=2+1.5*it.m;
     ctx.globalAlpha=a*(.35+.65*n);
     ctx.fillStyle=lit?'#9dffbb':'#2f9e5a';
@@ -315,9 +359,9 @@ function drawWords(t,dt){
     }
     const tx=Math.min(W-it.tw/2-14,Math.max(it.tw/2+8,it.x)),ty=it.y-fs*.35;
     ctx.font=FONT(fs);ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    ctx.globalAlpha=a*(.28+.72*n);
+    ctx.globalAlpha=a*(.5+.5*n);
     const hot=it.m*.6+it.pz*.6;
-    ctx.fillStyle=lit?(hot>.45?'#e4ffec':'#5dff95'):'#2a8f52';
+    ctx.fillStyle=lit?(hot>.45?'#e4ffec':'#5dff95'):'#3fbf72';
     ctx.shadowColor=lit?'rgba(57,255,122,.9)':'rgba(57,255,122,.25)';
     ctx.shadowBlur=Math.min(12,(lit?fs*.5:fs*.15)*(1+it.pz));
     ctx.fillText(it.s.w.t,tx,ty);
@@ -336,8 +380,10 @@ function maybePulse(t){
   if(cand.length)cand[Math.floor(rnd()*cand.length)].pulse=1;
 }
 
-let last=performance.now(),lastSun=0,lastUi=0;
+let last=performance.now(),lastSun=0,lastUi=0,lastDraw=0;
 function frame(t){
+  if(document.body.classList.contains('calm')&&t-lastDraw<32){requestAnimationFrame(frame);return}
+  lastDraw=t;
   const dt=Math.min(.1,(t-last)/1000);last=t;
   if(t-lastSun>3e4){S=sun();lastSun=t}
   if(!paused&&!drag&&!reduce&&t>resumeAt&&B.phase==='idle')rot[0]+=dt*3.2;
@@ -367,12 +413,13 @@ function tick(){
   lastClock=str;clockEl.setAttribute('aria-label',`現在時刻 ${str.slice(0,2)}時${str.slice(2,4)}分`);
 }
 tick();setInterval(tick,200);
+const T0=Date.now();
 function ui(){
-  const dark=C.filter(c=>night(c.a[0])>.5).map(c=>c.name);
+  const nodes=C.filter(c=>c.w.length).length,sig=C.reduce((n,c)=>n+c.w.length,0);
+  const e=Math.floor((Date.now()-T0)/1000),p=n=>String(n).padStart(2,'0');
   const el=$('night');el.textContent='';
-  if(!dark.length){el.textContent='> 夜の国：なし';return}
-  const b=document.createElement('b');b.textContent=dark.slice(0,6).join('・')+(dark.length>6?` ほか${dark.length-6}か国`:'');
-  el.append('> 夜の国：',b);
+  const mk=(k,v)=>{const sp=document.createElement('span'),b=document.createElement('b');sp.style.whiteSpace='nowrap';b.textContent=v;sp.append(k,b);el.append(sp,'　')};
+  mk('SECTORS ',`${nodes}/${C.length}`);mk('SIGNALS ',String(sig));mk('BRIEFED ',String(intercept));mk('OP TIME ',`${p(Math.floor(e/3600))}:${p(Math.floor(e/60)%60)}:${p(e%60)}`);
 }
 
 function hitAt(x,y){for(let i=hits.length-1;i>=0;i--){const b=hits[i].b;if(x>=b[0]-4&&x<=b[2]+4&&y>=b[1]-4&&y<=b[3]+10)return hits[i].s}return null}
@@ -415,18 +462,23 @@ const dms=(v,pos,neg)=>{const a=Math.abs(v),d=Math.floor(a),m=Math.round((a-d)*6
 const lt=c=>{try{return new Intl.DateTimeFormat('ja-JP',{timeZone:c.tz,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch(e){return'--:--'}};
 
 /* 調査ファイルの中身はここだけで決まる（項目は今後詰める） */
-function dossierRows(s){
-  const w=s.w,c=s.c,m=mag(w),bars=Math.max(1,Math.round(m*10));
-  let ago='不明';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間${mn%60}分前`}
+const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'フランス語版',de:'ドイツ語版',it:'イタリア語版',ko:'韓国語版',zh:'中国語版',ar:'アラビア語版',th:'タイ語版',vi:'ベトナム語版',id:'インドネシア語版',tr:'トルコ語版',nl:'オランダ語版',sv:'スウェーデン語版',pl:'ポーランド語版',hi:'ヒンディー語版',ta:'タミル語版'};
+const firstSentence=(t,max)=>{t=String(t||'');const m=t.match(/^.+?[。．.!?](\s|$)/);let x=(m?m[0]:t).trim();return x.length>max?x.slice(0,max-1)+'…':x};
+/* 調査ファイルの中身はここだけで決まる。full=false は自動ブリーフィング用の短い版 */
+function dossierRows(s,full){
+  const w=s.w,c=s.c,m=mag(w),bars=Math.max(1,Math.round(m*10)),pl=B.place||{name:c.name,how:'est'};
+  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前から`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前から`}
   const rows=[
-    ['TARGET',w.t,'big'],
-    ['ORIGIN',`${c.code} / ${c.name}`],
-    ['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],
-    ['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`],
-    ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+`],
-    ['DETECTED',ago],
+    ['SUBJECT',w.t,'big'],
+    ['ORIGIN',`${c.name} ／ ${pl.name}${pl.how==='match'?'（地名一致）':'（代表地点・推定）'}`],
+    ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago+'急上昇':''}`],
   ];
-  const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'フランス語版',de:'ドイツ語版',it:'イタリア語版',ko:'韓国語版',zh:'中国語版',ar:'アラビア語版',th:'タイ語版',vi:'ベトナム語版',id:'インドネシア語版',tr:'トルコ語版',nl:'オランダ語版',sv:'スウェーデン語版',pl:'ポーランド語版',hi:'ヒンディー語版',ta:'タミル語版'};
+  if(!full){
+    const sum=w.p?firstSentence(w.p.x,90):w.n&&w.n[0]?(w.n[0].t+(w.n[0].src?`／${w.n[0].src}`:'')):'';
+    if(sum)rows.push(['SUMMARY',sum,'prof']);
+    return rows;
+  }
+  rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`]);
   if(w.p)rows.push(['PROFILE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`:'\n［Wikipedia］'),'prof']);
   else if(w.n&&w.n[0]&&w.n[0].sn)rows.push(['BRIEF',w.n[0].sn]);
   if(w.n&&w.n.length)rows.push(['INTEL',w.n.map(x=>`・${x.t}${x.src?`／${x.src}`:''}`).join('\n')]);
@@ -438,7 +490,7 @@ function pickTarget(){
   let best=null,bs=-1;
   for(const s of slots){
     if(!s.w||recent.includes(s.c.code))continue;
-    const sc=mag(s.w)+night(s.p)*.9+rnd()*.6-d3.geoDistance(s.p,c)*.08;
+    const sc=mag(s.w)+night(s.p)*.25+(s.w.p||s.w.n?.35:0)+rnd()*.7-d3.geoDistance(s.p,c)*.08;
     if(sc>bs){bs=sc;best=s}
   }
   if(!best){recent=[];return slots.find(s=>s.w)||null}
@@ -447,7 +499,9 @@ function pickTarget(){
 function startBrief(s,manual){
   if(!s||!s.w)return;
   const t=performance.now();
+  restoreSlot();
   B.slot=s;B.manual=!!manual;B.phase='slew';B.t0=t;
+  B.place=resolvePlace(s.c,s.w);B.homeP=s.p;s.p=B.place.p;
   s.out=false;s.swap=t+6e4;
   recent.push(s.c.code);if(recent.length>7)recent.shift();
   B.from=rot.slice();
@@ -462,16 +516,17 @@ function startBrief(s,manual){
 }
 function showDossier(){
   const s=B.slot;intercept++;
-  $('dsId').textContent=`INTERCEPT ${String(intercept).padStart(3,'0')}`;
-  $('dsDtg').textContent=`DTG ${dtg(new Date())} // NODE ${s.c.code}-${String(s.c.a.indexOf(s.p)+1).padStart(2,'0')}`;
-  B.rows=dossierRows(s);
+  $('dsId').textContent=`BRIEF ${String(intercept).padStart(3,'0')}${B.manual?' // DETAIL':''}`;
+  $('dsDtg').textContent=`DTG ${dtg(new Date())} // SECTOR ${s.c.code}`;
+  B.rows=dossierRows(s,B.manual);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
   const L=[];
+  if(!B.manual){dsLinks.innerHTML='<span class="hint">ワードをクリックすると詳細とリンクを表示</span>'}else{
   (s.w.n||[]).forEach((x,i)=>L.push([x.u,`ニュース${i+1}を開く${x.src?`（${x.src}）`:''}`]));
   if(s.w.p&&s.w.p.u)L.push([s.w.p.u,'Wikipediaを開く']);
   L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),'Googleで検索する']);
-  dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');
+  dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');}
   ds.scrollTop=0;
   recon(s.p);
   ds.classList.add('on');
@@ -515,10 +570,11 @@ function renderTyped(){
   let left=Math.floor(B.typed);const dds=dsBody.querySelectorAll('dd');
   B.rows.forEach((r,i)=>{const ch=[...r[1]],k=Math.max(0,Math.min(ch.length,left));left-=ch.length;dds[i].textContent=ch.slice(0,k).join('')+(k<ch.length&&k>0?'█':'')});
 }
+function restoreSlot(){if(B.slot&&B.homeP){B.slot.p=B.homeP;B.homeP=null}}
 function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1}
 function abortBrief(wait){
   if(B.phase==='idle'&&!wait)return;
-  ds.classList.remove('on');zoomTo=1;B.phase='idle';B.slot=null;document.body.classList.remove('brief');
+  ds.classList.remove('on');zoomTo=1;B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');
   B.next=performance.now()+(wait||4000);
 }
 function stepBrief(t,dt){
@@ -536,9 +592,9 @@ function stepBrief(t,dt){
     if(t-B.t0>(reduce?0:950)){B.phase='hold';B.t0=t;showDossier();s.pulse=1}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
-    else if(t-B.hold>(B.manual?18000:Math.min(17000,8000+B.total*30)))endBrief();
+    else if(t-B.hold>(B.manual?22000:Math.min(13000,7500+B.total*25)))endBrief();
   }else if(B.phase==='out'){
-    if(t-B.t0>900){B.phase='idle';B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
+    if(t-B.t0>900){B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
   }
 }
 function drawReticle(t){
@@ -554,7 +610,7 @@ function drawReticle(t){
   ctx.moveTo(0,y);ctx.lineTo(x-r-6,y);ctx.moveTo(x+r+6,y);ctx.lineTo(W,y);ctx.moveTo(x,0);ctx.lineTo(x,y-r-6);ctx.moveTo(x,y+r+6);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);
   ctx.globalAlpha=k;ctx.font=FONT(17);ctx.textAlign='left';ctx.textBaseline='top';
   const lock=B.phase==='hold'||Math.floor(t/120)%2===0;
-  if(lock)ctx.fillText(B.phase==='hold'?'LOCKED':'ACQUIRING…',x+r+8,y+r-4);
+  if(lock)ctx.fillText(B.phase==='hold'?'TRACKING':'ACQUIRING…',x+r+8,y+r-4);
   if(B.phase==='hold'&&ds.classList.contains('on')){
     const b=ds.getBoundingClientRect(),tx=W<600?b.left+24:b.left,ty=W<600?b.bottom:Math.max(b.top+20,Math.min(b.bottom-20,y));
     ctx.globalAlpha=.7;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+r,y-r);ctx.lineTo(x+r+18,y-r-18);ctx.lineTo(tx,W<600?ty+0:ty);ctx.stroke();
