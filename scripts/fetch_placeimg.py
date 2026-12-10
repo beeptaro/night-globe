@@ -20,6 +20,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+WHY = []
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 BUDGET = 90
 DEADLINE = 75
@@ -54,11 +55,13 @@ def page_image(lang, title):
     d = http_json(f"https://{lang}.wikipedia.org/w/api.php?{q}")
     pages = (d.get("query") or {}).get("pages") or []
     if not pages or pages[0].get("missing"):
+        WHY.append(f"{lang}:{title} 記事なし")
         return None, None
     p = pages[0]
     en = ((p.get("langlinks") or [{}])[0]).get("title")
     name, th = p.get("pageimage"), p.get("thumbnail")
     if not name or not th or BAD.search(name):
+        WHY.append(f"{lang}:{title} 画像={name} th={bool(th)}")
         return None, en
     return (name, th), en
 
@@ -75,12 +78,16 @@ def file_info(lang, name):
     g = lambda k: (md.get(k) or {}).get("value", "")  # noqa: E731
     lic = strip(g("LicenseShortName"), 40)
     if not lic or re.search(r"fair use|non-free", lic, re.I):
+        WHY.append(f"{name} ライセンス={lic!r} keys={list(md)[:6]}")
         return None
     return {"a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
 
 
 def lookup(lang, title):
     hit, en = page_image(lang, title)
+    if not hit and lang != "en":
+        if not en:
+            WHY.append(f"{lang}:{title} 英語版リンクなし")
     if not hit and lang != "en" and en:
         lang, title = "en", en
         hit, _ = page_image(lang, title)
@@ -137,7 +144,7 @@ def main():
     out, todo = {}, []
     for k, lt in want.items():
         v = prev.get(k)
-        if isinstance(v, dict) and (v.get("u") or now - v.get("_t", 0) < RETRY_MISS):
+        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 2 and now - v.get("_t", 0) < RETRY_MISS)):
             out[k] = v
         else:
             todo.append((k, lt))
@@ -148,18 +155,21 @@ def main():
         k, (lang, title) = item
         if time.time() - start > DEADLINE:
             return
+        time.sleep(0.4)
         try:
             r = lookup(lang, title)
-            out[k] = r if r else {"_t": int(now)}
+            out[k] = r if r else {"_t": int(now), "v": 2}
         except Exception as e:  # noqa: BLE001
             print(f"[img] {k}: {e}", file=sys.stderr)
 
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=2) as ex:
         list(ex.map(job, todo))
 
     got = sum(1 for v in out.values() if v.get("u"))
     Path(a.out).write_text(json.dumps({"img": out}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"placeimg: 対象 {len(want)} / 画像あり {got} / 今回照会 {len(todo)}")
+    for w in WHY[:25]:
+        print("  miss:", w)
     for k in list(out)[:6]:
         print("  ", k, (out[k].get("u") or "-")[-60:], out[k].get("l", ""))
 
