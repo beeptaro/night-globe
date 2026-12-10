@@ -23,7 +23,7 @@ from pathlib import Path
 WHY = []
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 BUDGET = 90
-DEADLINE = 75
+DEADLINE = 90
 RETRY_MISS = 7 * 86400
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
@@ -69,12 +69,12 @@ def page_image(lang, title, near=None):
     en = ((p.get("langlinks") or [{}])[0]).get("title")
     if "disambiguation" in (p.get("pageprops") or {}):
         WHY.append(f"{lang}:{title} 曖昧さ回避")
-        return None, None
+        return None, en
     if near:
         co = (p.get("coordinates") or [None])[0]
-        if not co or dist_km(near, (co["lon"], co["lat"])) > 60:
+        if (co or lang == "en") and (not co or dist_km(near, (co["lon"], co["lat"])) > 60):
             WHY.append(f"{lang}:{title} 座標不一致 {co and (co['lon'], co['lat'])}")
-            return None, None
+            return None, en
     name, th = p.get("pageimage"), p.get("thumbnail")
     if not name or not th or BAD.search(name):
         WHY.append(f"{lang}:{title} 画像={name} th={bool(th)}")
@@ -170,7 +170,7 @@ def main():
     out, todo = {}, []
     for k, lt in want.items():
         v = prev.get(k)
-        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 3 and now - v.get("_t", 0) < RETRY_MISS)):
+        if isinstance(v, dict) and (v.get("u") or (v.get("v") == 4 and now - v.get("_t", 0) < RETRY_MISS)):
             out[k] = v
         else:
             todo.append((k, lt))
@@ -181,14 +181,14 @@ def main():
         k, (lang, title, near, alts) = item
         if time.time() - start > DEADLINE:
             return
-        time.sleep(0.4)
+        time.sleep(0.5)
         try:
             r = lookup(lang, title, near, alts)
-            out[k] = r if r else {"_t": int(now), "v": 3}
+            out[k] = r if r else {"_t": int(now), "v": 4}
         except Exception as e:  # noqa: BLE001
             print(f"[img] {k}: {e}", file=sys.stderr)
 
-    with ThreadPoolExecutor(max_workers=2) as ex:
+    with ThreadPoolExecutor(max_workers=1) as ex:
         list(ex.map(job, todo))
 
     got = sum(1 for v in out.values() if v.get("u"))
