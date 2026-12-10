@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""GDELT（GKG 2.1）の最新15分ぶんの記事を取り込み、場所ごとにまとめて site/news.json を書き出す。
+"""GDELTの最新15分ぶんの「出来事」データ（Events 2.0）を軸に、記事データ（GKG 2.1）から見出しを引いて
+出来事の起きた場所ごとにまとめ、site/news.json を書き出す。
 
 使い方:
-  python scripts/fetch_news.py --out site/news.json [--previous prev_news.json] [--gkg local.gkg.csv]
+  python scripts/fetch_news.py --out site/news.json [--previous prev_news.json] [--events ev.csv --gkg gkg.csv]
 
 前回分（--previous）と合わせて、話題を数時間かけて減衰させながら持ち越す。
 データ出典: The GDELT Project (https://www.gdeltproject.org/)
@@ -68,6 +69,14 @@ CATS = [
     ("culture", "文化・社会", False, ("TAX_ETHNICITY", "EDUCATION", "RELIGION", "SPORT", "MEDIA_", "ARTS")),
 ]
 
+# CAMEOの出来事コード（上2桁）→ 分類
+ROOT2CAT = {
+    "01": "politics", "02": "politics", "03": "politics", "04": "politics", "05": "politics",
+    "06": "politics", "07": "aid", "08": "politics", "09": "politics", "10": "politics",
+    "11": "tension", "12": "tension", "13": "tension", "14": "protest", "15": "tension",
+    "16": "tension", "17": "tension", "18": "conflict", "19": "conflict", "20": "conflict",
+}
+
 STOP = set("the a an of to in on for and or at by with from as is are was be after over amid new says say said will its it his her their this that".split())
 
 
@@ -77,23 +86,28 @@ def http_bytes(url, timeout=60):
         return r.read()
 
 
-def latest_gkg_url():
+def latest_urls():
     text = http_bytes(LASTUPDATE, 20).decode("utf-8", "replace")
+    urls = {}
     for line in text.splitlines():
         parts = line.split()
-        if parts and parts[-1].endswith(".gkg.csv.zip"):
-            return parts[-1]
-    raise RuntimeError("gkg url not found")
+        if parts and parts[-1].endswith(".export.CSV.zip"):
+            urls["events"] = parts[-1]
+        elif parts and parts[-1].endswith(".gkg.csv.zip"):
+            urls["gkg"] = parts[-1]
+    if len(urls) < 2:
+        raise RuntimeError("lastupdate.txt の形式が想定と違います")
+    return urls
 
 
-def read_rows(raw):
+def read_rows(raw, min_cols):
     if raw[:2] == b"PK":
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             raw = z.read(z.namelist()[0])
     text = raw.decode("utf-8", "replace")
     for line in text.splitlines():
         cols = line.split("\t")
-        if len(cols) >= 27:
+        if len(cols) >= min_cols:
             yield cols
 
 
@@ -151,50 +165,69 @@ def tokens(t):
     return {w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in STOP and len(w) > 2}
 
 
-def build_clusters(rows, ng):
+def build_clusters(event_rows, gkg_rows, ng):
+    """出来事（都市レベルで場所が分かるもの）を場所ごとに束ね、記事データから見出しを付ける"""
     groups = defaultdict(list)
-    for c in rows:
-        title = page_title(c[26])
-        if len(title) < 25 or title.count(" ") < 4:
+    for e in event_rows:
+        try:
+            if e[25] != "1":                     # IsRootEvent（記事の主題になっている出来事だけ）
+                continue
+            gtype = int(e[51] or 0)
+            if gtype not in (3, 4):              # 都市レベルの場所だけ
+                continue
+            lat, lon = float(e[56]), float(e[57])
+            arts = int(e[33] or 0)
+        except (ValueError, IndexError):
             continue
-        url = c[4]
+        url = e[60].strip()
         if not url.startswith(("https://", "http://")):
             continue
-        loc = primary_location(c[10])
-        if not loc:
-            continue
-        groups[loc["fid"]].append({
-            "title": title, "url": url, "dom": c[3][:60], "themes": c[7], "loc": loc,
-            "tone": float((c[15].split(",") or ["0"])[0] or 0),
+        groups[e[58] or f"{round(lat, 1)},{round(lon, 1)}"].append({
+            "url": url, "root": e[28][:2].zfill(2), "arts": arts, "srcs": int(e[32] or 0),
+            "name": e[52].split(",")[0].strip(), "cname": e[52].split(",")[-1].strip(),
+            "fips": e[53], "lat": round(lat, 3), "lon": round(lon, 3),
         })
+    want = {ev["url"] for evs in groups.values() for ev in evs}
+    info = {}
+    for c in gkg_rows:
+        if c[4] in want:
+            t = page_title(c[26])
+            if t:
+                info[c[4]] = {"title": t, "dom": c[3][:60], "themes": c[7]}
     out = []
-    for fid, arts in groups.items():
-        doms = {a["dom"] for a in arts}
+    for fid, evs in groups.items():
+        titled = [dict(ev, **info[ev["url"]]) for ev in evs if ev["url"] in info]
+        titled = [t for t in titled if len(t["title"]) >= 25 and t["title"].count(" ") >= 4]
+        doms = {t["dom"] for t in titled}
         if len(doms) < MIN_DOMAINS:
             continue
-        # 代表見出し：ほかの見出しと単語が最も重なるもの
-        toks = [tokens(a["title"]) for a in arts]
-        allc = Counter(w for t in toks for w in t)
-        best = max(range(len(arts)), key=lambda i: sum(allc[w] for w in toks[i]) / (len(toks[i]) ** .5 or 1))
-        rep = arts[best]
-        cats = Counter(category(a["themes"]) for a in arts)
-        cat = cats.most_common(1)[0][0]
-        if cats["conflict"] >= max(2, len(arts) * .25):
+        toks = [tokens(t["title"]) for t in titled]
+        allc = Counter(w for tk in toks for w in tk)
+        best = max(range(len(titled)), key=lambda i: sum(allc[w] for w in toks[i]) / (len(toks[i]) ** .5 or 1) + titled[i]["arts"] * .2)
+        rep = titled[best]
+        # 分類：出来事コードの多数決。災害・経済などは記事のテーマで上書き
+        roots = Counter(ROOT2CAT.get(t["root"], "politics") for t in titled)
+        cat = roots.most_common(1)[0][0]
+        if roots["conflict"] >= max(2, len(titled) * .3):
             cat = "conflict"
+        theme_cat = Counter(category(t["themes"]) for t in titled).most_common(1)[0][0]
+        if theme_cat == "disaster" or (theme_cat in ("economy", "health", "science") and cat == "politics"):
+            cat = theme_cat
         others, seen = [], {rep["title"].lower()}
-        for a in sorted(arts, key=lambda a: -len(tokens(a["title"]) & toks[best])):
-            if a["title"].lower() in seen or a["dom"] == rep["dom"]:
+        for i in sorted(range(len(titled)), key=lambda i: -len(toks[i] & toks[best])):
+            t = titled[i]
+            if t["title"].lower() in seen or t["dom"] == rep["dom"]:
                 continue
-            seen.add(a["title"].lower())
-            others.append({"t": a["title"], "u": a["url"], "src": a["dom"]})
+            seen.add(t["title"].lower())
+            others.append({"t": t["title"], "u": t["url"], "src": t["dom"]})
             if len(others) >= 3:
                 break
-        loc = rep["loc"]
+        weight = len(doms) + sum(t["arts"] for t in titled) * .25
         out.append({
             "k": fid, "t": rep["title"], "u": rep["url"], "src": rep["dom"],
-            "cat": cat, "n": len(arts), "d": len(doms), "more": others,
-            "place": loc["name"], "cname": loc["cname"], "iso": FIPS2ISO.get(loc["fips"], loc["fips"]),
-            "lat": loc["lat"], "lon": loc["lon"], "typ": loc["typ"],
+            "cat": cat, "n": round(weight, 1), "d": len(doms), "more": others,
+            "place": rep["name"], "cname": rep["cname"], "iso": FIPS2ISO.get(rep["fips"], rep["fips"]),
+            "lat": rep["lat"], "lon": rep["lon"],
             "ng": bool(ng and ng.search(rep["title"].lower())),
         })
     return out
@@ -238,18 +271,27 @@ def merge(prev, fresh, now):
 
 def add_place_profiles(stories):
     todo = [s for s in stories if "p" not in s][:WIKI_BUDGET]
+    ok = fail = 0
     for s in todo:
-        try:
-            s["p"] = ft.wiki_lookup("XX", s["place"])
-        except Exception as e:  # noqa: BLE001
-            print(f"[wiki] {s['place']}: {e}", file=sys.stderr)
-    print(f"wiki: 新規照会 {len(todo)}件")
+        for attempt in range(3):
+            try:
+                s["p"] = ft.wiki_lookup("XX", s["place"])
+                ok += 1
+                break
+            except Exception as e:  # noqa: BLE001 — 429などは少し待って再試行、だめなら次回
+                if attempt == 2:
+                    fail += 1
+                    print(f"[wiki] {s['place']}: {e}", file=sys.stderr)
+                time.sleep(2 * (attempt + 1))
+        time.sleep(.3)
+    print(f"wiki: 新規照会 {len(todo)}件（成功 {ok} / 失敗 {fail}）")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--previous")
+    ap.add_argument("--events", help="テスト用: ローカルのEventsファイル")
     ap.add_argument("--gkg", help="テスト用: ローカルのGKGファイル（.csv か .zip）")
     ap.add_argument("--no-wiki", action="store_true")
     a = ap.parse_args()
@@ -264,8 +306,12 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     fresh = []
     try:
-        raw = Path(a.gkg).read_bytes() if a.gkg else http_bytes(latest_gkg_url())
-        fresh = build_clusters(read_rows(raw), ft.load_ng())
+        if a.events and a.gkg:
+            ev_raw, gkg_raw = Path(a.events).read_bytes(), Path(a.gkg).read_bytes()
+        else:
+            urls = latest_urls()
+            ev_raw, gkg_raw = http_bytes(urls["events"]), http_bytes(urls["gkg"])
+        fresh = build_clusters(read_rows(ev_raw, 61), read_rows(gkg_raw, 27), ft.load_ng())
         print(f"gkg: 話題候補 {len(fresh)}件")
     except Exception as e:  # noqa: BLE001
         print(f"[warn] GDELTの取得に失敗: {e}（前回分だけで更新）", file=sys.stderr)

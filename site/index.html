@@ -489,7 +489,7 @@ const lt=c=>{if(!c.tz){const o=Math.round(c.a[0][0]/15),d=new Date(Date.now()+o*
 const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'フランス語版',de:'ドイツ語版',it:'イタリア語版',ko:'韓国語版',zh:'中国語版',ar:'アラビア語版',th:'タイ語版',vi:'ベトナム語版',id:'インドネシア語版',tr:'トルコ語版',nl:'オランダ語版',sv:'スウェーデン語版',pl:'ポーランド語版',hi:'ヒンディー語版',ta:'タミル語版'};
 const firstSentence=(t,max)=>{t=String(t||'');const m=t.match(/^.+?[。．.!?](\s|$)/);let x=(m?m[0]:t).trim();return x.length>max?x.slice(0,max-1)+'…':x};
 /* 調査ファイルの中身はここだけで決まる。full=false は自動ブリーフィング用の短い版 */
-const CATN={conflict:'紛争・安全保障',disaster:'災害',crime:'事件・司法',politics:'政治・外交',economy:'経済',health:'保健・医療',science:'科学・技術',culture:'文化・社会',other:'その他'};
+const CATN={conflict:'武力衝突・安全保障',tension:'対立・緊張',protest:'抗議・デモ',disaster:'災害',crime:'事件・司法',politics:'政治・外交',aid:'人道・支援',economy:'経済',health:'保健・医療',science:'科学・技術',culture:'文化・社会',other:'その他'};
 function newsRows(s,full){
   const w=s.w,c=s.c,bars=Math.max(1,Math.round(mag(w)*10));
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前`}
