@@ -176,7 +176,40 @@ body.brief .head{opacity:.35}
 </aside>
 
 <canvas id="cv" aria-label="急上昇ワードが光る回転する地球儀"></canvas>
+<style>
+#sat{position:fixed;inset:0;z-index:1;background:#000;opacity:0;pointer-events:none;transition:opacity .15s}
+#sat.on{opacity:1}
+#satTiles{position:absolute;inset:0;filter:grayscale(1) sepia(1) hue-rotate(68deg) saturate(4.5) brightness(1.05) contrast(1.2)}
+#satTiles img{position:absolute;max-width:none;image-rendering:pixelated}
+#satCv{position:absolute;inset:0;width:100%;height:100%}
+#tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(214,160,60,.88);color:#1a1205;font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid #ffd58a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#tag.on{display:block}
+#tag::before{content:"";position:absolute;left:-16px;bottom:10px;border:8px solid transparent;border-right-color:rgba(214,160,60,.88)}
+body.satv #recon{display:none}
+.head{transition:opacity .25s}body.satv .head,body.chan .head{opacity:0}
+#bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(1.25) blur(.6px)}
+#bars::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
+#bars.on{display:block;animation:vhs .09s steps(2) infinite}
+@keyframes vhs{0%{transform:translate(0,0)}50%{transform:translate(-7px,2px) skewX(-1.5deg)}}
+#osd{position:fixed;z-index:7;left:6%;top:8%;display:none;pointer-events:none;font:clamp(44px,7vw,108px)/1 "VT323",monospace;color:#39ff7a;letter-spacing:.01em;text-shadow:0 0 10px rgba(57,255,122,.85),4px 0 rgba(255,0,190,.35),-4px 0 rgba(0,210,255,.35)}
+#osd.on{display:block}
+#sub{position:fixed;z-index:3;left:50%;bottom:clamp(110px,15vh,160px);transform:translateX(-50%);width:min(920px,calc(100% - 32px));text-align:center;pointer-events:none;font:clamp(17px,1.55vw,22px)/1.55 "DotGothic16",monospace;color:#eafff0;text-shadow:0 0 4px #000,0 0 10px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
+#sub.on{opacity:1}
+#readout{position:fixed;z-index:3;display:none;pointer-events:none;white-space:pre;font:18px/1.3 "VT323",monospace;color:var(--hi);background:rgba(1,12,6,.72);border:1px solid var(--line);padding:8px 12px}
+#readout.on{display:block}
+#boot{position:fixed;inset:0;z-index:8;display:none;background:radial-gradient(ellipse at 40% 35%,#08301a,#010805 70%)}
+#boot.on{display:block}
+#boot pre{position:absolute;left:8%;top:12%;margin:0;font:clamp(20px,2.4vw,30px)/1.45 "VT323",monospace;color:var(--ph);text-shadow:0 0 8px rgba(57,255,122,.7)}
+#boot p{position:absolute;right:6%;bottom:6%;margin:0;font:16px "VT323",monospace;color:var(--dim)}
+@media(max-width:600px){#sub{bottom:118px}#tag{font-size:15px;min-width:0;max-width:calc(100vw - 40px);white-space:pre-wrap}}
+</style>
+<div id="sat" aria-hidden="true"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div></div>
 <div id="crt"></div>
+<div id="bars" aria-hidden="true"></div>
+<div id="osd" aria-hidden="true"></div>
+<div id="sub" role="status"></div>
+<div id="readout" aria-hidden="true"></div>
+<div id="boot" aria-hidden="true"><pre id="bootTxt"></pre><p>クリックでスキップ</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -412,7 +445,7 @@ function frame(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale(R*zoom);
   proj.rotate(rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);
+  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
   requestAnimationFrame(frame);
 }
@@ -624,6 +657,22 @@ function startBrief(s,manual){
   document.body.classList.add('brief');
   if(B.dur>1200)SND.fx.slew();
 }
+function narration(s){
+  const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
+  if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${top?`最長待ちは${top.name}の${top.min}分。`:''}${w.n&&w.n[0]?'最新情報あり。':''}`:`${w.t}は現在閉園中。`}
+  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${c.name}・${w.t}より報告。${h}`}
+  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
+  const subj=w.t+(T.subject?`（${T.subject}）`:'');
+  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。`;
+}
+function tagLines(s){
+  const w=s.w,c=s.c,d=new Date(),p=n=>String(n).padStart(2,'0');
+  const date=`DATE:${p(d.getUTCHours())}${p(d.getUTCMinutes())}hrs ${MON[d.getUTCMonth()].charAt(0)+MON[d.getUTCMonth()].slice(1).toLowerCase()}${d.getUTCDate()} ${d.getUTCFullYear()}`;
+  const area=`AREA:${(B.place&&B.place.name)||w.t}`;
+  if(c.park)return[date,`AREA:${w.t}`,w.open?`OPEN:${w.ro}/${w.rt}`+(w.avg>0?`  AVG WAIT:${w.avg}min`:''):'STATUS:CLOSED'];
+  if(c.news)return[date,area,`COVERAGE:${w.d} SOURCES`];
+  return[date,area,`SIGNAL:${w.v.toLocaleString()}+`];
+}
 function showDossier(){
   const s=B.slot;intercept++;
   $('dsId').textContent=`BRIEF ${String(intercept).padStart(3,'0')}${B.manual?' // DETAIL':''}`;
@@ -639,7 +688,6 @@ function showDossier(){
   L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),'Googleで検索する']);
   dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');}
   ds.scrollTop=0;
-  recon(s.p);
   ds.classList.add('on');
 }
 /* 衛星夜間画像（NASA GIBS / VIIRS Black Marble）。読めなければ次の候補へ */
@@ -682,10 +730,10 @@ function renderTyped(){
   B.rows.forEach((r,i)=>{const ch=[...r[1]],k=Math.max(0,Math.min(ch.length,left));left-=ch.length;dds[i].textContent=ch.slice(0,k).join('')+(k<ch.length&&k>0?'█':'')});
 }
 function restoreSlot(){if(B.slot&&B.homeP){B.slot.p=B.homeP;B.homeP=null}}
-function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1}
+function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1;AC.hush();if(SAT.on){AC.channel('PORT 0 * GLOBAL');setTimeout(()=>SAT.hide(),reduce?0:300)}}
 function abortBrief(wait){
   if(B.phase==='idle'&&!wait)return;
-  ds.classList.remove('on');zoomTo=1;B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');
+  ds.classList.remove('on');zoomTo=1;B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');SAT.hide();AC.hush();AC.readoutOff();
   B.next=performance.now()+(wait||4000);
 }
 function stepBrief(t,dt){
@@ -698,9 +746,12 @@ function stepBrief(t,dt){
   if(B.phase==='slew'){
     const k=ease(Math.min(1,(t-B.t0)/B.dur));
     rot=[B.from[0]+(B.to[0]-B.from[0])*k,B.from[1]+(B.to[1]-B.from[1])*k];
-    if(k>=1){B.phase='lock';B.t0=t}
+    if(k>=1){B.phase='lock';B.t0=t;AC.readout(s,s.c.rc||s.c.code)}
   }else if(B.phase==='lock'){
-    if(t-B.t0>(reduce?0:950)&&(B.transDone||t-B.t0>4000)){B.phase='hold';B.t0=t;showDossier();s.pulse=1;if(!s.w.sens)SND.fx.ping()}
+    const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
+    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel('PORT 2 * SATCAM')}
+  }else if(B.phase==='switch'){
+    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;SAT.show(s,s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:Math.min(13000,7500+B.total*25)))endBrief();
@@ -709,7 +760,7 @@ function stepBrief(t,dt){
   }
 }
 function drawReticle(t){
-  if(B.phase!=='lock'&&B.phase!=='hold'||!B.slot)return;
+  if(B.phase!=='lock'&&B.phase!=='hold'||!B.slot||SAT.on)return;
   const s=B.slot,xy=proj(s.p);if(!xy)return;
   const k=B.phase==='lock'?ease(Math.min(1,(t-B.t0)/950)):1;
   const r=130-(130-22)*k,arm=Math.min(14,r*.4),x=xy[0],y=xy[1];
@@ -875,6 +926,148 @@ async function loadLand(){
     $('load').textContent='';
   }catch(e){$('load').textContent='（地形データを読み込めませんでした。ワードはそのまま表示しています）'}
 }
+/* ---------- エースコンバット風の演出：カラーバー切替・読み込み表示・衛星地図・字幕・起動画面 ---------- */
+const AC=(()=>{
+  const bars=$('bars'),osd=$('osd'),sub=$('sub'),ro=$('readout'),boot=$('boot'),bootTxt=$('bootTxt');
+  let osdTimer=0,barTimer=0;
+  function channel(label,ms){
+    ms=ms||380;
+    clearTimeout(osdTimer);clearTimeout(barTimer);
+    osd.textContent=label;osd.classList.add('on');document.body.classList.add('chan');
+    if(!reduce){bars.classList.add('on');barTimer=setTimeout(()=>bars.classList.remove('on'),ms)}
+    SND.fx.chan();
+    osdTimer=setTimeout(()=>{osd.classList.remove('on');document.body.classList.remove('chan')},ms+1500);
+  }
+  /* ズーム時の読み込み表示 */
+  let roLines=[],roT0=0,roOn=false;
+  function readout(s,sector){
+    const z=Math.round(zoomTo*100);
+    roLines=[`TARGET AREA ${s.p[1].toFixed(1)} ${s.p[0].toFixed(1)}`,`POINT ${sector}`,`ZOOM ${String(z).padStart(3,'0')}%`,'SAT DATA LOADING','OK****************','REDRAW MAP','REDRAW LINES'];
+    roT0=performance.now();roOn=true;ro.textContent='';ro.classList.add('on');
+  }
+  function readoutStep(t,x,y){
+    if(!roOn)return;
+    const n=Math.min(roLines.length,Math.floor((t-roT0)/170)+1);
+    const txt=roLines.slice(0,n).join('\n');if(ro.textContent!==txt)ro.textContent=txt;
+    const w=ro.offsetWidth,h=ro.offsetHeight;
+    ro.style.left=Math.max(12,Math.min(W-w-12,x+60))+'px';ro.style.top=Math.max(12,Math.min(H-h-12,y-h-30))+'px';
+  }
+  function readoutOff(){roOn=false;ro.classList.remove('on')}
+  /* 字幕（語り） */
+  let subText='',subT0=0;
+  function say(text){subText=text;subT0=performance.now();sub.textContent='';sub.classList.add('on')}
+  function subStep(t){
+    if(!subText)return;
+    const n=reduce?subText.length:Math.floor((t-subT0)/1000*28);
+    const ch=[...subText],k=Math.min(ch.length,n);
+    const txt=ch.slice(0,k).join('')+(k<ch.length?'█':'');
+    if(sub.textContent!==txt)sub.textContent=txt;
+  }
+  function hush(){subText='';sub.classList.remove('on')}
+  /* 起動画面 */
+  function bootSeq(done){
+    if(reduce){done();return}
+    const lines=['>open signal_room server','>connecting........','>OK','>ID ************','',' PORT 00  GLOBAL',' PORT 01  SIGNAL FEED / '+FEED.toUpperCase(),' PORT 02  SATCAM','','>select PORT 00'];
+    boot.classList.add('on');let i=0,ended=false;
+    const finish=()=>{if(ended)return;ended=true;removeEventListener('pointerdown',finish,true);removeEventListener('keydown',finish,true);channel('PORT 0 * GLOBAL',420);setTimeout(()=>{boot.classList.remove('on');done()},200)};
+    addEventListener('pointerdown',finish,true);addEventListener('keydown',finish,true);
+    const step=()=>{if(ended)return;if(i>=lines.length){setTimeout(finish,450);return}bootTxt.textContent+=(i?'\n':'')+lines[i++];SND.fx.tick();setTimeout(step,i<4?320:150)};
+    setTimeout(step,250);
+  }
+  return{channel,readout,readoutStep,readoutOff,say,subStep,hush,bootSeq};
+})();
+
+/* 衛星地図（PORT 2 * SATCAM）：夜間衛星画像のタイル＋国境線＋対象国の強調 */
+const SAT=(()=>{
+  const el=$('sat'),tilesEl=$('satTiles'),cv=$('satCv'),cx=cv.getContext('2d'),tag=$('tag');
+  let geo=null,loading=null,cur=null,t0=0,tagLines=[],projS=null,pathS=null,ok=0;
+  const EN=(()=>{try{const d=new Intl.DisplayNames(['en'],{type:'region'});return c=>{try{return d.of(c)}catch(e){return''}}}catch(e){return()=>''}})();
+  const FIX={US:'United States of America',CZ:'Czechia',KR:'South Korea',KP:'North Korea',RU:'Russia',TW:'Taiwan',VN:'Vietnam',IR:'Iran',SY:'Syria',LA:'Laos',BO:'Bolivia',VE:'Venezuela',TZ:'Tanzania',CD:'Dem. Rep. Congo',CG:'Congo',CI:"Côte d'Ivoire",BA:'Bosnia and Herz.',DO:'Dominican Rep.',CF:'Central African Rep.',SS:'S. Sudan',MK:'Macedonia',MD:'Moldova',PS:'Palestine',GB:'United Kingdom',HK:'',MO:''};
+  function load(){
+    if(loading)return loading;
+    loading=import('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json/+esm').then(m=>{const t=m.default||m;geo=topojson.feature(t,t.objects.countries)}).catch(()=>{geo=null});
+    return loading;
+  }
+  function show(s,iso,place,lines){
+    load();
+    cur={s,iso,place,en:(FIX[iso]!==undefined?FIX[iso]:EN(iso))||'',feat:null};
+    t0=performance.now();tagLines=lines;ok=0;
+    const dpr2=Math.min(devicePixelRatio||1,2);cv.width=Math.round(W*dpr2);cv.height=Math.round(H*dpr2);cv.dataset.dpr=dpr2;
+    const z=8,sc=W>1200?1.3:W>700?1.1:1,n=2**z,k=256*n*sc/(2*Math.PI);
+    const ox=W<600?0:W>900?-W*.13:-W*.06,oy=W<600?H*.17:0;
+    const cxT=W/2+ox,cyT=H/2+oy;
+    projS=d3.geoMercator().scale(k).center(s.p).translate([cxT,cyT]);pathS=d3.geoPath(projS,cx);
+    const lat=Math.max(-85,Math.min(85,s.p[1]))*DEG;
+    const gx=(s.p[0]+180)/360*n*256,gy=(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n*256;
+    tilesEl.innerHTML='';
+    const x0=Math.floor((gx-cxT/sc)/256),x1=Math.floor((gx+(W-cxT)/sc)/256),y0=Math.max(0,Math.floor((gy-cyT/sc)/256)),y1=Math.min(n-1,Math.floor((gy+(H-cyT)/sc)/256));
+    const tpl=GIBS[gibsIdx];
+    for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+      const im=new Image();im.alt='';im.decoding='async';
+      im.style.left=Math.round(cxT+(tx*256-gx)*sc)+'px';im.style.top=Math.round(cyT+(ty*256-gy)*sc)+'px';im.style.width=im.style.height=Math.ceil(256*sc)+1+'px';
+      im.onload=()=>{if(!ok++)SND.fx.scan()};
+      im.src=tpl.replace('{z}',z).replace('{y}',ty).replace('{x}',((tx%n)+n)%n);
+      tilesEl.appendChild(im);
+    }
+    el.classList.add('on');document.body.classList.add('satv');
+    tag.classList.remove('on');tag.firstChild.textContent='';
+  }
+  function buildBase(){
+    const d=+cv.dataset.dpr||1,c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+    const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const ps=d3.geoPath(projS,g);
+    g.beginPath();ps(d3.geoGraticule().step([1,1])());g.strokeStyle='rgba(57,255,122,.13)';g.lineWidth=1;g.stroke();
+    const feats=geo?geo.features:(land?[land]:[]);
+    if(geo&&!cur.feat&&cur.en)cur.feat=geo.features.find(f=>f.properties&&f.properties.name===cur.en)||false;
+    if(cur.feat){
+      g.beginPath();ps(cur.feat);g.fillStyle='rgba(255,60,200,.16)';g.fill();
+      g.save();g.clip();g.globalAlpha=.25;g.fillStyle='#ff4fd0';for(let yy=0;yy<H;yy+=4)g.fillRect(0,yy,W,1);g.restore();
+    }
+    g.beginPath();for(const f of feats)ps(f);g.strokeStyle='rgba(140,255,180,.7)';g.lineWidth=1.1;g.stroke();
+    if(cur.feat){g.beginPath();ps(cur.feat);g.strokeStyle='rgba(255,110,220,.9)';g.lineWidth=1.6;g.stroke()}
+    const [tx,ty]=projS(cur.s.p);
+    if(cur.en){
+      const name=cur.en.toUpperCase().replace(/[^A-Z ]/g,'').split('').join(' ');
+      const fs=Math.min(96,Math.max(34,W/22));g.font=`${fs}px "VT323",monospace`;g.textAlign='center';g.textBaseline='middle';
+      g.fillStyle='rgba(170,255,200,.22)';g.fillText(name,Math.max(W*.3,Math.min(W*.7,tx)),Math.max(fs,ty-H*.22));
+    }
+    cur.base=c;cur.baseGeo=!!geo;
+  }
+  function hide(){el.classList.remove('on');document.body.classList.remove('satv');tag.classList.remove('on');cur=null}
+  function draw(t){
+    if(!cur)return;
+    const d=+cv.dataset.dpr||1,e=(t-t0)/1000;
+    cx.setTransform(d,0,0,d,0,0);cx.clearRect(0,0,W,H);
+    if(!cur.base||(geo&&!cur.baseGeo))buildBase();
+    const reveal=reduce?1:Math.min(1,e/1.3);
+    if(reveal>0)cx.drawImage(cur.base,0,0,cur.base.width,cur.base.height*reveal,0,0,W,H*reveal);
+    if(reveal<1){cx.fillStyle='rgba(214,255,225,.8)';cx.fillRect(0,H*reveal,W,2)}
+    const [tx,ty]=projS(cur.s.p);
+    /* 十字線と目標 */
+    const a=Math.min(1,e/.6);
+    cx.globalAlpha=.55*a;cx.strokeStyle='#b8ffce';cx.lineWidth=1;cx.setLineDash([3,5]);
+    cx.beginPath();cx.moveTo(0,ty);cx.lineTo(W,ty);cx.moveTo(tx,0);cx.lineTo(tx,H);cx.stroke();cx.setLineDash([]);
+    const rr=reduce?16:16+30*Math.max(0,1-e/.9);
+    cx.globalAlpha=a;cx.lineWidth=1.6;cx.beginPath();
+    if(cur.s.w.sens)cx.arc(tx,ty,rr,0,7);else for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const m=Math.min(8,rr*.45);cx.moveTo(tx+sx*rr,ty+sy*(rr-m));cx.lineTo(tx+sx*rr,ty+sy*rr);cx.lineTo(tx+sx*(rr-m),ty+sy*rr)}
+    cx.stroke();
+    cx.font='17px "DotGothic16",monospace';cx.textAlign='left';cx.textBaseline='top';cx.fillStyle='#d6ffe1';
+    cx.fillText(cur.place,tx+22,ty+20);
+    /* 画面の枠と社章風ロゴ */
+    cx.globalAlpha=.8;cx.strokeStyle='rgba(57,255,122,.45)';cx.strokeRect(14.5,14.5,W-29,H-29);
+    cx.fillStyle='#ff4fd0';cx.fillRect(28,28,18,18);cx.fillStyle='rgba(214,255,225,.85)';cx.font='18px "VT323",monospace';cx.fillText('SIGNAL ROOM // SATCAM',54,30);
+    cx.globalAlpha=1;
+    /* 琥珀色の情報札 */
+    if(e>1.1&&!tag.classList.contains('on')){tag.classList.add('on')}
+    if(tag.classList.contains('on')){
+      const n=reduce?999:Math.floor((e-1.1)*34),full=tagLines.join('\n'),ch=[...full];
+      const txt=ch.slice(0,Math.min(ch.length,n)).join('');if(tag.firstChild.textContent!==txt)tag.firstChild.textContent=txt;
+      const w=tag.offsetWidth,h=tag.offsetHeight;
+      tag.style.left=Math.max(12,Math.min(W-w-12,tx+34))+'px';tag.style.top=Math.max(60,Math.min(H-h-12,ty-h-34))+'px';
+    }
+  }
+  return{show,hide,draw,load,get on(){return!!cur}};
+})();
+
 /* ---------- 音：ブラウザ内で合成する環境音と効果音（外部音源なし） ---------- */
 const SND=(()=>{
   let ac=null,master,sfxBus,ambBus,verb,mode=0,vol=.6,ambNodes=[],chordTimer=0,blipTimer=0,lastTick=0,trackEl=null,tracks=[],trackIdx=0;
@@ -940,6 +1133,7 @@ const SND=(()=>{
     tick(){if(!live())return;const now=performance.now();if(now-lastTick<38)return;lastTick=now;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.012,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=2600+Math.random()*900;const g=ac.createGain();g.gain.value=.16;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t)},
     scan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(1.6);const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=8;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(3200,t+1.4);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.1);g.gain.linearRampToValueAtTime(0,t+1.45);s.connect(bp);bp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+1.6)},
     slew(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(2.4);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(200,t);lp.frequency.linearRampToValueAtTime(900,t+1);lp.frequency.linearRampToValueAtTime(200,t+2.2);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.1,t+.9);g.gain.linearRampToValueAtTime(0,t+2.2);s.connect(lp);lp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+2.4)},
+    chan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.28,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(i<d.length*.08?1:Math.pow(1-i/d.length,1.5))*.9;s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=900;const g=ac.createGain();g.gain.value=.22;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t);const o=ac.createOscillator(),og=ac.createGain();o.type='square';o.frequency.value=1960;og.gain.setValueAtTime(.05,t+.02);og.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(og);og.connect(sfxBus);o.start(t+.02);o.stop(t+.1)},
     chirp(){if(!live())return;const t=ac.currentTime;[0,.09,.18].forEach((dl,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(0,t+dl);g.gain.linearRampToValueAtTime(.035,t+dl+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dl+.08);o.connect(g);g.connect(sfxBus);o.start(t+dl);o.stop(t+dl+.1)})}
   };
   /* 自作曲（site/audio/playlist.json があればチャンネルに追加） */
@@ -984,7 +1178,7 @@ $('vol').oninput=e=>{SND.setVol(e.target.value/100);e.target.style.setProperty('
 $('vol').style.setProperty('--v',$('vol').value+'%');
 SND.label();
 
-ui();if(!saver)wake();loadLand();requestAnimationFrame(frame);
+ui();if(!saver)wake();loadLand();B.next=performance.now()+9e9;AC.bootSeq(()=>{B.next=performance.now()+2500;SAT.load()});requestAnimationFrame(frame);
 }
 </script>
 </body>
