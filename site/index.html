@@ -62,12 +62,22 @@ body.calm .seg{opacity:.85}
 .seg .lab b{font-weight:400;color:rgba(255,170,110,.45)}
 .night{color:var(--dim);font:15px/1.5 "DotGothic16",monospace;margin-top:10px;max-width:52ch}
 .night b{color:var(--ph);font-weight:400;font-variant-numeric:tabular-nums}
-.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 .btns button{white-space:nowrap;font:20px "VT323","DotGothic16",monospace;color:var(--ph);background:rgba(1,14,6,.75);border:1px solid var(--line);border-radius:0;min-height:44px;padding:0 14px;cursor:pointer;text-shadow:0 0 6px rgba(57,255,122,.5)}
 .btns button::before{content:"[ "}.btns button::after{content:" ]"}
 .btns button:hover{background:var(--ph);color:var(--bg);text-shadow:none}
 .btns button:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
 .btns button[aria-pressed=true]{background:rgba(57,255,122,.18)}
+.aud{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:rgba(1,14,6,.75);padding-right:10px}
+.aud button{border:0!important;background:none!important;max-width:16em;overflow:hidden;text-overflow:ellipsis}
+.aud button[aria-pressed=true]{color:var(--hi)}
+#vol{-webkit-appearance:none;appearance:none;width:84px;height:44px;background:transparent;cursor:pointer}
+#vol::-webkit-slider-runnable-track{height:4px;background:linear-gradient(var(--ph),var(--ph)) 0/var(--v,60%) 100% no-repeat,rgba(57,255,122,.2)}
+#vol::-moz-range-track{height:4px;background:rgba(57,255,122,.2)}
+#vol::-moz-range-progress{height:4px;background:var(--ph)}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:18px;margin-top:-7px;background:var(--ph);box-shadow:0 0 8px var(--ph)}
+#vol::-moz-range-thumb{width:10px;height:18px;border:0;border-radius:0;background:var(--ph)}
+#vol:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
 #tip{position:fixed;z-index:3;pointer-events:none;background:var(--panel);border:1px solid var(--line);padding:8px 12px;font:15px/1.5 "DotGothic16",monospace;opacity:0;transition:opacity .2s;max-width:280px}
 #tip.on{opacity:1}
 #tip strong{display:block;font-size:19px;color:var(--hi);font-weight:400;margin-bottom:2px;overflow-wrap:anywhere}
@@ -75,7 +85,7 @@ body.calm .seg{opacity:.85}
 #tip span{color:var(--dim)}
 #tip em{display:block;font-style:normal;margin-top:6px;color:var(--ink);font-size:13px}
 #tip em:empty{display:none}
-@media(max-width:600px){.seg{align-self:flex-start}.foot{flex-direction:column;align-items:stretch}.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.btns button{padding:0 4px;white-space:nowrap;font-size:17px}.btns button::before,.btns button::after{content:none}.head .sys{display:none}.head p{font-size:13px}}
+@media(max-width:600px){.seg{align-self:flex-start}.foot{flex-direction:column;align-items:stretch}.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}.aud{grid-column:1/-1}.aud button{flex:1;max-width:none}#vol{width:110px}.btns button{padding:0 4px;white-space:nowrap;font-size:17px}.btns button::before,.btns button::after{content:none}.head .sys{display:none}.head p{font-size:13px}}
 </style>
 <footer class="foot">
 <div>
@@ -83,6 +93,7 @@ body.calm .seg{opacity:.85}
 <div class="night fade" id="night" title="SECTORS=受信中の国 / SIGNALS=受信ワード数 / BRIEFED=解析した数 / OP TIME=このページを開いてからの時間">&nbsp;</div>
 </div>
 <div class="btns fade">
+<span class="aud"><button id="bAudio" aria-pressed="false">AUDIO: OFF</button><input id="vol" type="range" min="0" max="100" step="1" aria-label="音量"></span>
 <button id="bBrief" aria-pressed="true">ブリーフィング</button>
 <button id="bPause" aria-pressed="false">一時停止</button>
 <button id="bInfo" aria-pressed="false">ワード一覧</button>
@@ -154,7 +165,7 @@ body.brief .head{opacity:.35}
 <aside id="info" aria-label="ワード一覧">
 <button id="bClose">[ 閉じる ]</button>
 <h2>受信中のシグナル</h2>
-<p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
+<p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>音：BGMと効果音はすべてこのページの中で合成しています（外部の音源は使っていません）。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
 <div id="list"></div>
 </aside>
 
@@ -521,6 +532,7 @@ function startBrief(s,manual){
   zoomTo=W<600?1.05:1.24;
   ds.classList.remove('on');dsLinks.classList.remove('on');
   document.body.classList.add('brief');
+  if(B.dur>1200)SND.fx.slew();
 }
 function showDossier(){
   const s=B.slot;intercept++;
@@ -568,7 +580,7 @@ function recon(p){
     im.decoding='async';im.alt='';
     im.style.left=Math.round(bw/2+((cx+dx)*256-px)*S2)+'px';im.style.top=Math.round(bh/2+(ty*256-py)*S2)+'px';
     im.style.width=im.style.height=ts+'px';
-    im.onload=()=>{if(seq!==reconSeq)return;ok++;if(ok===1){box.classList.add('ok');if(!reduce)box.classList.add('sweep')}};
+    im.onload=()=>{if(seq!==reconSeq)return;ok++;if(ok===1){box.classList.add('ok');if(!reduce)box.classList.add('sweep');SND.fx.scan()}};
     im.onerror=()=>{if(seq!==reconSeq)return;bad++;if(bad===total&&!ok)fail()};
     im.src=tpl.replace('{z}',z).replace('{y}',ty).replace('{x}',tx);
     tiles.appendChild(im);
@@ -597,9 +609,9 @@ function stepBrief(t,dt){
     rot=[B.from[0]+(B.to[0]-B.from[0])*k,B.from[1]+(B.to[1]-B.from[1])*k];
     if(k>=1){B.phase='lock';B.t0=t}
   }else if(B.phase==='lock'){
-    if(t-B.t0>(reduce?0:950)){B.phase='hold';B.t0=t;showDossier();s.pulse=1}
+    if(t-B.t0>(reduce?0:950)){B.phase='hold';B.t0=t;showDossier();s.pulse=1;SND.fx.ping()}
   }else if(B.phase==='hold'){
-    if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
+    if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:Math.min(13000,7500+B.total*25)))endBrief();
   }else if(B.phase==='out'){
     if(t-B.t0>900){B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
@@ -668,6 +680,7 @@ async function loadTrends(){
       c.next=0;
       for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
     }
+    if(live&&t!==updated)SND.fx.chirp();
     updated=t;live=true;renderList();
   }catch(e){}
   liveText();
@@ -684,6 +697,115 @@ async function loadLand(){
     $('load').textContent='';
   }catch(e){$('load').textContent='（地形データを読み込めませんでした。ワードはそのまま表示しています）'}
 }
+/* ---------- 音：ブラウザ内で合成する環境音と効果音（外部音源なし） ---------- */
+const SND=(()=>{
+  let ac=null,master,sfxBus,ambBus,verb,mode=0,vol=.6,ambNodes=[],chordTimer=0,blipTimer=0,lastTick=0,trackEl=null,tracks=[],trackIdx=0;
+  const MODES=['OFF','AMBIENT','SFX ONLY'];
+  try{const v=parseFloat(localStorage.getItem('ng_vol'));if(v>=0&&v<=1)vol=v}catch(e){}
+  function impulse(sec,decay){const n=ac.sampleRate*sec,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,decay)}return b}
+  function noiseBuf(sec){const n=ac.sampleRate*sec,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;l=(l+.02*w)/1.02;d[i]=l*3.5}return b}
+  function init(){
+    if(ac)return;
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=vol;
+    const comp=ac.createDynamicsCompressor();comp.threshold.value=-18;comp.ratio.value=4;
+    master.connect(comp);comp.connect(ac.destination);
+    verb=ac.createConvolver();verb.buffer=impulse(3.2,2.6);const vg=ac.createGain();vg.gain.value=.35;verb.connect(vg);vg.connect(master);
+    ambBus=ac.createGain();ambBus.gain.value=0;ambBus.connect(master);ambBus.connect(verb);
+    sfxBus=ac.createGain();sfxBus.gain.value=.55;sfxBus.connect(master);sfxBus.connect(verb);
+  }
+  function startAmbient(){
+    if(ambNodes.length)return;
+    const t=ac.currentTime;
+    /* 低いドローン */
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;lp.Q.value=.7;
+    const lfo=ac.createOscillator(),lfoG=ac.createGain();lfo.frequency.value=.035;lfoG.gain.value=160;lfo.connect(lfoG);lfoG.connect(lp.frequency);lfo.start();
+    const dg=ac.createGain();dg.gain.value=.22;lp.connect(dg);dg.connect(ambBus);
+    for(const[f,type,det]of[[55,'sine',0],[82.41,'triangle',-4],[110,'sine',3],[164.8,'triangle',6]]){const o=ac.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=det;o.connect(lp);o.start();ambNodes.push(o)}
+    ambNodes.push(lfo);
+    /* 空調のようなノイズ */
+    const ns=ac.createBufferSource();ns.buffer=noiseBuf(6);ns.loop=true;
+    const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=.6;
+    const ng=ac.createGain();ng.gain.value=.05;
+    const nl=ac.createOscillator(),nlG=ac.createGain();nl.frequency.value=.07;nlG.gain.value=.02;nl.connect(nlG);nlG.connect(ng.gain);nl.start();
+    ns.connect(bp);bp.connect(ng);ng.connect(ambBus);ns.start();ambNodes.push(ns,nl);
+    chord();blip();
+  }
+  function stopAmbient(){for(const n of ambNodes){try{n.stop()}catch(e){}}ambNodes=[];clearTimeout(chordTimer);clearTimeout(blipTimer)}
+  /* ゆっくり移り変わる和音 */
+  const CHORDS=[[220,261.6,329.6,493.9],[174.6,220,261.6,329.6],[146.8,174.6,220,329.6],[164.8,246.9,329.6,370],[196,246.9,293.7,440]];
+  let ci=0;
+  function chord(){
+    if(!ambNodes.length)return;
+    const t=ac.currentTime,dur=16,notes=CHORDS[ci=(ci+1+Math.floor(Math.random()*2))%CHORDS.length];
+    const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(500,t);f.frequency.linearRampToValueAtTime(1100,t+dur*.5);f.frequency.linearRampToValueAtTime(600,t+dur);
+    const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+5);g.gain.setValueAtTime(.05,t+dur-6);g.gain.linearRampToValueAtTime(0,t+dur);
+    f.connect(g);g.connect(ambBus);
+    for(const n of notes)for(const d of[-7,7]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=n;o.detune.value=d;o.connect(f);o.start(t);o.stop(t+dur+.1)}
+    chordTimer=setTimeout(chord,(dur-5)*1000);
+  }
+  /* 遠くの計器音 */
+  function blip(){
+    if(!ambNodes.length)return;
+    const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner?ac.createStereoPanner():null;
+    o.type='sine';o.frequency.value=[1318,1567,1760,2093][Math.floor(Math.random()*4)];
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.025,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+.35);
+    o.connect(g);if(p){p.pan.value=Math.random()*1.6-.8;g.connect(p);p.connect(ambBus)}else g.connect(ambBus);
+    o.start(t);o.stop(t+.4);
+    if(Math.random()<.35){const o2=ac.createOscillator(),g2=ac.createGain();o2.frequency.value=o.frequency.value*1.5;g2.gain.setValueAtTime(0,t+.18);g2.gain.linearRampToValueAtTime(.02,t+.19);g2.gain.exponentialRampToValueAtTime(.0001,t+.5);o2.connect(g2);g2.connect(ambBus);o2.start(t+.18);o2.stop(t+.55)}
+    blipTimer=setTimeout(blip,6000+Math.random()*14000);
+  }
+  const live=()=>ac&&mode>0&&ac.state==='running';
+  /* 効果音 */
+  const fx={
+    ping(){if(!live())return;const t=ac.currentTime;for(const[f,dl,a]of[[1180,0,.22],[1180,.42,.08]]){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(f,t+dl);o.frequency.exponentialRampToValueAtTime(f*.985,t+dl+1.2);g.gain.setValueAtTime(0,t+dl);g.gain.linearRampToValueAtTime(a,t+dl+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dl+1.4);o.connect(g);g.connect(sfxBus);o.start(t+dl);o.stop(t+dl+1.5)}},
+    tick(){if(!live())return;const now=performance.now();if(now-lastTick<38)return;lastTick=now;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.012,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=2600+Math.random()*900;const g=ac.createGain();g.gain.value=.16;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t)},
+    scan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(1.6);const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=8;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(3200,t+1.4);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.1);g.gain.linearRampToValueAtTime(0,t+1.45);s.connect(bp);bp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+1.6)},
+    slew(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(2.4);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(200,t);lp.frequency.linearRampToValueAtTime(900,t+1);lp.frequency.linearRampToValueAtTime(200,t+2.2);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.1,t+.9);g.gain.linearRampToValueAtTime(0,t+2.2);s.connect(lp);lp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+2.4)},
+    chirp(){if(!live())return;const t=ac.currentTime;[0,.09,.18].forEach((dl,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(0,t+dl);g.gain.linearRampToValueAtTime(.035,t+dl+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dl+.08);o.connect(g);g.connect(sfxBus);o.start(t+dl);o.stop(t+dl+.1)})}
+  };
+  /* 自作曲（site/audio/playlist.json があればチャンネルに追加） */
+  async function loadTracks(){
+    try{const r=await fetch('audio/playlist.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+      tracks=(Array.isArray(j)?j:[]).filter(x=>x&&typeof x.file==='string'&&/^[\w\-./]+\.(mp3|m4a|ogg|wav)$/i.test(x.file)&&!x.file.includes('..')).map(x=>({file:'audio/'+x.file,title:String(x.title||x.file).slice(0,60)}));
+      if(tracks.length)MODES.splice(2,0,'TRACKS');
+    }catch(e){}
+  }
+  function playTrack(){
+    if(!tracks.length)return;
+    if(!trackEl){trackEl=new Audio();trackEl.crossOrigin='anonymous';const src=ac.createMediaElementSource(trackEl);const g=ac.createGain();g.gain.value=.9;src.connect(g);g.connect(master);trackEl.addEventListener('ended',()=>{trackIdx=(trackIdx+1)%tracks.length;playTrack()})}
+    trackEl.src=tracks[trackIdx].file;trackEl.play().catch(()=>{});
+    label();
+  }
+  function stopTrack(){if(trackEl){trackEl.pause()}}
+  function label(){
+    const m=MODES[mode],b=$('bAudio');
+    b.textContent=m==='TRACKS'&&tracks.length?`♪ ${tracks[trackIdx].title}`:`AUDIO: ${m}`;
+    b.setAttribute('aria-pressed',mode>0);
+  }
+  function apply(){
+    const m=MODES[mode];
+    if(mode>0){init();ac.resume()}
+    if(ac){
+      const t=ac.currentTime;
+      if(m==='AMBIENT'){startAmbient();ambBus.gain.cancelScheduledValues(t);ambBus.gain.linearRampToValueAtTime(1,t+2.5)}
+      else{ambBus.gain.cancelScheduledValues(t);ambBus.gain.linearRampToValueAtTime(0,t+1);setTimeout(()=>{if(MODES[mode]!=='AMBIENT')stopAmbient()},1200)}
+      if(m==='TRACKS')playTrack();else stopTrack();
+      sfxBus.gain.value=mode>0?.55:0;
+    }
+    label();
+  }
+  function cycle(){mode=(mode+1)%MODES.length;apply();if(mode>0)setTimeout(()=>fx.chirp(),80)}
+  function setVol(v){vol=v;if(master)master.gain.setTargetAtTime(v,ac.currentTime,.05);try{localStorage.setItem('ng_vol',String(v))}catch(e){}}
+  loadTracks();
+  return{cycle,setVol,fx,get vol(){return vol},label};
+})();
+$('bAudio').onclick=()=>SND.cycle();
+$('vol').value=Math.round(SND.vol*100);
+$('vol').oninput=e=>{SND.setVol(e.target.value/100);e.target.style.setProperty('--v',e.target.value+'%')};
+$('vol').style.setProperty('--v',$('vol').value+'%');
+SND.label();
+
 ui();if(!saver)wake();loadLand();requestAnimationFrame(frame);
 }
 </script>
