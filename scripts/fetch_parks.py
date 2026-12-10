@@ -13,6 +13,7 @@ import json
 import sys
 import time
 import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,7 +65,6 @@ PARKS = [
 
 
 def get_json(url, timeout=20):
-    import urllib.request
     req = urllib.request.Request(url, headers={"User-Agent": ft.UA, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         body = r.read().decode("utf-8", "replace")
@@ -111,7 +111,6 @@ def resort_news(query, ng):
         "query": query, "mode": "artlist", "format": "json",
         "maxrecords": "25", "timespan": "7d", "sort": "datedesc",
     })
-    import urllib.request
     req = urllib.request.Request(DOC_URL + q, headers={"User-Agent": ft.UA})
     with urllib.request.urlopen(req, timeout=30) as r:
         body = r.read().decode("utf-8", "replace")
