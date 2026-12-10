@@ -23,7 +23,7 @@ from pathlib import Path
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
 RETRY_MISS = 7 * 86400
-VER = 10
+VER = 11
 BAD = re.compile(r"(flag|coat[_ ]of[_ ]arms|wappen|blason|escudo|stemma|emblem|seal[_ .]|logo|locator|location|map[_ .]|karte|carte|mapa|orthographic|\.svg$|portrait|signature|旗|紋章|地図|位置)", re.I)
 
 
@@ -156,6 +156,92 @@ def file_meta(lang, names):
     return out
 
 
+# ---- 2枚目の写真：記事内の画像から、風景・建築らしい横長の写真を1枚選ぶ ----
+EXTRA_BUDGET = 45
+JUNK = re.compile(r"(icon|symbol|commons-logo|wiki|disambig|edit-clear|question|ambox|crystal|nuvola|pictogram|diagram|chart|graph|population|climate|seal|banner|poster|cover|stamp|coin|banknote|ticket|mascot|statue_of_[A-Z]|bust|_\d{4}_\d{2}_\d{2}_\d+\.jpe?g$)", re.I)
+PEOPLE = re.compile(r"(people|portrait|politician|mayor|governor|president|minister|footballer|player|singer|actor|actress|births|deaths|men of|women of|persons|human|crowd|protest|festival participants)", re.I)
+GOOD = re.compile(r"(skyline|panorama|view|vista|aerial|night|street|avenue|square|plaza|platz|piazza|cathedral|church|temple|shrine|mosque|castle|palace|tower|bridge|harbo|port|river|beach|old[_ ]town|market|station|downtown|centre|center|district|park|gate|fort)", re.I)
+
+
+def query_all(lang, **params):
+    """continue をたどってページ単位にまとめる。(pages, normalized)"""
+    merged, norm, cont = {}, {}, {}
+    for _ in range(10):
+        d = api(lang, **params, **cont)
+        q = d.get("query") or {}
+        for k in ("normalized", "redirects"):
+            for r in q.get(k) or []:
+                norm[r["from"]] = r["to"]
+        for p in q.get("pages") or []:
+            m = merged.setdefault(p.get("title"), {})
+            for kk, vv in p.items():
+                if isinstance(vv, list) and isinstance(m.get(kk), list):
+                    m[kk] = m[kk] + vv
+                elif vv not in (None, [], {}) or kk not in m:
+                    m[kk] = vv
+        if "continue" not in d:
+            break
+        cont = d["continue"]
+    return list(merged.values()), norm
+
+
+def add_extras(out):
+    todo = [k for k, v in out.items() if v.get("u") and v.get("s") and "x" not in v][:EXTRA_BUDGET]
+    cand = {}  # key -> (lang, [file names])
+    for k in todo:
+        lang, title = out[k]["s"]
+        try:
+            pages, _ = query_all(lang, action="query", titles=title, redirects="1", prop="images", imlimit="max")
+        except Exception as e:  # noqa: BLE001
+            print(f"[img] extra {k}: {e}", file=sys.stderr)
+            continue
+        names = []
+        for p in pages:
+            for im in p.get("images") or []:
+                n = im.get("title", "").split(":", 1)[-1].replace(" ", "_")
+                if re.search(r"\.jpe?g$", n, re.I) and n != out[k].get("n") and not BAD.search(n) and not JUNK.search(n):
+                    names.append(n)
+        names.sort(key=lambda n: (0 if GOOD.search(n) else 1, n))
+        cand[k] = (lang, names[:12])
+    # まとめて画像情報（ライセンス・サイズ・カテゴリ・960px版URL）
+    for lang in {c[0] for c in cand.values()}:
+        files = list(dict.fromkeys(n for c in cand.values() if c[0] == lang for n in c[1]))
+        info = {}
+        for i in range(0, len(files), 50):
+            chunk = files[i:i + 50]
+            try:
+                pages, norm = query_all(lang, action="query", titles="|".join("File:" + n for n in chunk),
+                                        prop="imageinfo", iiprop="extmetadata|url|size", iiurlwidth="960",
+                                        iiextmetadatafilter="LicenseShortName|Artist|Categories|NonFree")
+            except Exception as e:  # noqa: BLE001
+                print(f"[img] extra info: {e}", file=sys.stderr)
+                continue
+            back = {v: kk for kk, v in norm.items()}
+            for p in pages:
+                ii = (p.get("imageinfo") or [{}])[0]
+                md = ii.get("extmetadata") or {}
+                g = lambda x: (md.get(x) or {}).get("value", "")  # noqa: E731
+                t = back.get(p.get("title"), p.get("title", ""))
+                info[t.split(":", 1)[-1].replace(" ", "_")] = (ii, g)
+        for k, (lg, names) in cand.items():
+            if lg != lang:
+                continue
+            pickx = None
+            for n in names:
+                ii, g = info.get(n, ({}, lambda x: ""))
+                lic = strip(g("LicenseShortName"), 40)
+                w, h = ii.get("width") or 0, ii.get("height") or 1
+                tu = ii.get("thumburl", "")
+                if (not lic or g("NonFree") or re.search(r"fair use|non-free", lic, re.I) or PEOPLE.search(g("Categories"))
+                        or w < 1000 or not 1.15 <= w / h <= 2.4
+                        or not re.match(r"https://(upload|thumb)\.wikimedia\.org/", tu)):
+                    continue
+                pickx = {"u": tu, "a": strip(g("Artist"), 60) or "Unknown", "l": lic, "f": ii.get("descriptionurl", "")}
+                break
+            out[k]["x"] = [pickx] if pickx else []
+    print(f"2枚目: 今回 {len(todo)}件照会 / 2枚目あり {sum(1 for v in out.values() if v.get('x'))}件")
+
+
 def gaz_names(index_html):
     """[(地名, (lon, lat), [英語表記の候補])]"""
     src = Path(index_html).read_text(encoding="utf-8")
@@ -224,7 +310,7 @@ def main():
             for k, t in items:
                 hit = pick(pages.get(t), todo[k][1], lang)
                 if hit:
-                    chosen[k] = (lang, hit[0], hit[1])
+                    chosen[k] = (lang, hit[0], hit[1], t)
 
     # プロフィール記事（ニュース・パーク）で画像がないものは英語版の同じ記事も試す
     left = [(k, todo[k][0][0]) for k in todo if k.startswith("w:") and k not in chosen and todo[k][0][0][0] != "en"]
@@ -238,7 +324,7 @@ def main():
         for k, t in pairs:
             hit = pick(pages.get(t), None, "en")
             if hit:
-                chosen[k] = ("en", hit[0], hit[1])
+                chosen[k] = ("en", hit[0], hit[1], t)
 
     metas = {}
     for lang in {c[0] for c in chosen.values()}:
@@ -247,10 +333,11 @@ def main():
         c = chosen.get(k)
         m = c and metas.get(c[0], {}).get(c[1].replace(" ", "_"))
         if c and m:
-            out[k] = {"u": c[2]["source"], "w": c[2].get("width"), "h": c[2].get("height"), **m, "v": VER}
+            out[k] = {"u": c[2]["source"], "w": c[2].get("width"), "h": c[2].get("height"), **m, "v": VER, "s": [c[0], c[3]], "n": c[1]}
         else:
             out[k] = {"_t": int(now), "v": VER}
 
+    add_extras(out)
     got = sum(1 for v in out.values() if v.get("u"))
     Path(a.out).write_text(json.dumps({"img": out}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"placeimg: 対象 {len(want)} / 画像あり {got} / 今回照会 {len(todo)}（採用 {len(chosen)}）")
