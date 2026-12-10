@@ -796,6 +796,8 @@ function showDossier(){
   $('dsDtg').textContent=`DTG ${dtg(new Date())} // SECTOR ${s.c.rc||s.c.code}`;
   B.rows=dossierRows(s,B.manual);
   const wx=s.c.special?null:WX.get(s.p);
+  const fr=s.c.special?null:SND.fieldFor((B.place&&B.place.name)||'');
+  if(fr)B.rows.push(['FIELD REC',`${fr.title||'現地録音'}${fr.date?`（${fr.date}）`:''}\n［録音：beeptaro］`]);
   if(wx)B.rows.splice(Math.min(2,B.rows.length),0,['WEATHER',`${wx.ja}　${wx.t.toFixed(1)}℃${wx.h!=null?`　湿度${wx.h}%`:''}${wx.w!=null?`　風${(+wx.w).toFixed(1)}m/s`:''}\n［現在・Open-Meteo.com］`]);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
@@ -849,8 +851,9 @@ function renderTyped(){
   B.rows.forEach((r,i)=>{const ch=[...r[1]],k=Math.max(0,Math.min(ch.length,left));left-=ch.length;dds[i].textContent=ch.slice(0,k).join('')+(k<ch.length&&k>0?'█':'')});
 }
 function restoreSlot(){if(B.slot&&B.homeP){B.slot.p=B.homeP;B.homeP=null}}
-function endBrief(){B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1;AC.hush();if(SAT.on){AC.channel('PORT 0 * GLOBAL',B.full);setTimeout(()=>SAT.hide(),reduce?0:300)}}
+function endBrief(){SND.sceneOff();B.phase='out';B.t0=performance.now();ds.classList.remove('on');zoomTo=1;AC.hush();if(SAT.on){AC.channel('PORT 0 * GLOBAL',B.full);setTimeout(()=>SAT.hide(),reduce?0:300)}}
 function abortBrief(wait){
+  SND.sceneOff();
   if(B.phase==='idle'&&!wait)return;
   ds.classList.remove('on');zoomTo=1;B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');SAT.hide();AC.hush();AC.readoutOff();
   B.next=performance.now()+(wait||4000);
@@ -871,7 +874,7 @@ function stepBrief(t,dt){
     const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
     if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel(s.c.digest?'PORT 1 * HOURLY DIGEST':s.c.quake?'PORT 2 * SATCAM // SEISMIC':'PORT 2 * SATCAM',B.full)}
   }else if(B.phase==='switch'){
-    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.digest)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(!s.w.sens)SND.fx.ping()}
+    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.digest)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(!s.c.special)SND.scene(WX.get(s.p),(B.place&&B.place.name)||'');if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:s.c.special?16000:Math.min(13000,7500+B.total*25)))endBrief();
@@ -1438,7 +1441,58 @@ const SND=(()=>{
   function cycle(){mode=(mode+1)%MODES.length;apply();if(mode>0)setTimeout(()=>fx.chirp(),80)}
   function setVol(v){vol=v;if(master)master.gain.setTargetAtTime(v,ac.currentTime,.05);try{localStorage.setItem('ng_vol',String(v))}catch(e){}}
   loadTracks();
-  return{cycle,setVol,fx,get vol(){return vol},label};
+  /* ---- 現地の空気：天気から合成する環境音（雨・風・雪・雷）。自分で録った音があればそちらを優先 ---- */
+  let scn=null,field=[];
+  (async()=>{try{const r=await fetch('audio/cities/cities.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+    field=(Array.isArray(j)?j:[]).filter(x=>x&&typeof x.place==='string'&&typeof x.file==='string'&&/^[\w\-./]+\.(mp3|m4a|ogg|wav)$/i.test(x.file)&&!x.file.includes('..'))
+      .map(x=>({place:x.place,file:'audio/cities/'+x.file,title:String(x.title||'').slice(0,60),date:String(x.date||'').slice(0,20)}))}catch(e){}})();
+  const fieldFor=name=>{const l=field.filter(x=>x.place===name);return l.length?l[Math.floor(Math.random()*l.length)]:null};
+  function dropsBuf(sec,rate){const n=ac.sampleRate*sec|0,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c),k=rate*sec|0;for(let j=0;j<k;j++){const at=Math.random()*n|0,len=60+Math.random()*260|0,a=.2+Math.random()*.8;for(let i=0;i<len&&at+i<n;i++)d[at+i]+=(Math.random()*2-1)*a*Math.pow(1-i/len,4)}}return b}
+  function sceneOff(){
+    if(!scn)return;const S=scn;scn=null;
+    try{const t=ac.currentTime;S.g.gain.cancelScheduledValues(t);S.g.gain.setValueAtTime(S.g.gain.value,t);S.g.gain.linearRampToValueAtTime(0,t+1.4)}catch(e){}
+    setTimeout(()=>{S.nodes.forEach(n=>{try{n.stop()}catch(e){}});clearTimeout(S.th);if(S.el){S.el.pause();S.el.removeAttribute('src')}try{S.g.disconnect()}catch(e){}},1600);
+  }
+  function scene(wx,place){
+    sceneOff();if(!live())return null;
+    const t=ac.currentTime,g=ac.createGain();g.gain.setValueAtTime(0,t);g.connect(master);
+    const S={g,nodes:[],th:0,el:null};scn=S;
+    const rec=fieldFor(place);
+    if(rec){ /* 自分で録った現地の音 */
+      const el=new Audio(rec.file);el.loop=true;el.crossOrigin='anonymous';
+      try{const src=ac.createMediaElementSource(el);src.connect(g);S.el=el;el.play().catch(()=>{})}catch(e){}
+      g.gain.linearRampToValueAtTime(.9,t+2);return{field:rec};
+    }
+    if(!wx)return null;
+    const c=+wx.c,wind=+wx.w||0;
+    const rainI={51:.3,53:.45,55:.6,56:.5,57:.6,61:.5,63:.72,65:1,66:.6,67:.8,80:.6,81:.8,82:1,95:.85,96:.9,99:1}[c]||0;
+    const snowI={71:.4,73:.6,75:.85,77:.4,85:.55,86:.8}[c]||0;
+    const windI=Math.max(0,Math.min(1,(wind-3)/12))+(c===45||c===48?.15:0)+snowI*.35;
+    if(rainI){
+      const ns=ac.createBufferSource();ns.buffer=noiseBuf(5);ns.loop=true;
+      const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=900;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6500;
+      const ng=ac.createGain();ng.gain.value=.16*rainI;ns.connect(hp);hp.connect(lp);lp.connect(ng);ng.connect(g);ns.start();
+      const dr=ac.createBufferSource();dr.buffer=dropsBuf(4,40+90*rainI);dr.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=3200;bp.Q.value=.8;
+      const dg=ac.createGain();dg.gain.value=.22*rainI;dr.connect(bp);bp.connect(dg);dg.connect(g);dr.start();S.nodes.push(ns,dr);
+    }
+    if(windI>.05){
+      const ns=ac.createBufferSource();ns.buffer=noiseBuf(7);ns.loop=true;
+      const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=1.4;
+      const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.09+Math.random()*.06;lg.gain.value=260;lfo.connect(lg);lg.connect(bp.frequency);
+      const wg=ac.createGain();wg.gain.value=.3*Math.min(1,windI);const l2=ac.createOscillator(),l2g=ac.createGain();l2.frequency.value=.13;l2g.gain.value=.12*Math.min(1,windI);l2.connect(l2g);l2g.connect(wg.gain);
+      ns.connect(bp);bp.connect(wg);wg.connect(g);ns.start();lfo.start();l2.start();S.nodes.push(ns,lfo,l2);
+    }
+    if(c>=95){ /* 遠雷 */
+      const boom=()=>{if(scn!==S)return;const t0=ac.currentTime+.05,b=ac.createBufferSource();b.buffer=noiseBuf(4.5);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(380,t0);lp.frequency.exponentialRampToValueAtTime(90,t0+4);
+        const bg=ac.createGain();bg.gain.setValueAtTime(0,t0);bg.gain.linearRampToValueAtTime(.6,t0+.12);bg.gain.exponentialRampToValueAtTime(.001,t0+4.2);b.connect(lp);lp.connect(bg);bg.connect(g);b.start(t0);b.stop(t0+4.5);
+        S.th=setTimeout(boom,5000+Math.random()*9000)};
+      S.th=setTimeout(boom,1800);
+    }
+    if(!S.nodes.length&&c<95)return null;
+    g.gain.linearRampToValueAtTime(.8,t+2);
+    return{synth:true};
+  }
+  return{cycle,setVol,fx,get vol(){return vol},label,scene,sceneOff,fieldFor};
 })();
 $('bAudio').onclick=()=>SND.cycle();
 $('vol').value=Math.round(SND.vol*100);
