@@ -758,8 +758,10 @@ function dossierRows(s,full){
     ['ORIGIN',`${c.name} ／ ${pl.name}${pl.how==='match'?'（地名一致）':'（代表地点・推定）'}`],
     ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago+'急上昇':''}`],
   ];
+  const why=reasonOf(s);
+  rows.push(['WHY',why?`${why.text}${why.src?`／${why.src}`:''}${why.orig?`\n［自動翻訳・原文：${why.orig}］`:''}`:'関連報道なし（理由は未確認）']);
   if(!full){
-    rows.push(['SUMMARY',summaryOf(s),'prof']);
+    const sm=summaryOf(s);if(sm)rows.push(['SUMMARY',sm,'prof']);
     return rows;
   }
   rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`]);
@@ -812,11 +814,16 @@ function startBrief(s,manual){
 /* 検索ワード版のサマリー：プロフィール→ニュース見出し→ニュース抜粋の順。何もなければその旨を出す */
 function summaryOf(s){
   const w=s.w,T=(B.slot===s&&B.trans)||{},n0=w.n&&w.n[0];
-  if(T.sum)return firstSentence(T.sum,90)+(!w.p&&n0&&n0.src?`／${n0.src}`:'')+'\n［自動翻訳］';
-  if(w.p&&w.p.x)return firstSentence(w.p.x,90);
-  if(n0&&n0.t)return n0.t+(n0.src?`／${n0.src}`:'');
+  if(w.p&&w.p.x)return T.sum&&w.p.l!=='ja'?firstSentence(T.sum,90)+'\n［自動翻訳］':firstSentence(w.p.x,90);
   if(n0&&n0.sn)return firstSentence(n0.sn,90);
-  return'関連情報は未受信（クリックでGoogle検索へ）';
+  return'';
+}
+/* 急上昇の理由：関連ニュースの1本目の見出し（外国語は自動翻訳） */
+function reasonOf(s){
+  const w=s.w,T=(B.slot===s&&B.trans)||{},n0=w.n&&w.n[0];
+  if(!n0||!n0.t)return null;
+  const tr=T.intel&&T.intel[0]&&T.intel[0]!==n0.t?T.intel[0]:'';
+  return{text:tr||n0.t,orig:tr?n0.t:'',src:n0.src||''};
 }
 function narration(s){
   if(s.c.quake)return QUAKE.say(s);
@@ -827,8 +834,9 @@ function narration(s){
   if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${w.t}（${c.name}）より報告。${h}`}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
-  const sm=(w.p||w.n&&w.n[0])?summaryOf(s).split('\n')[0]:'';
-  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+(sm.length>70?sm.slice(0,69)+'…':sm):''}`;
+  const why=reasonOf(s),cut=t=>t.length>70?t.slice(0,69)+'…':t;
+  const sm=why?'関連報道：'+cut(why.text):(summaryOf(s).split('\n')[0]?cut(summaryOf(s).split('\n')[0]):'');
+  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+sm:''}`;
 }
 function tagLines(s){if(s.c.quake)return QUAKE.tag(s);return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
 function tagLines0(s){
