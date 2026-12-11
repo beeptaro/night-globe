@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from fetch_placeimg import gaz_names  # noqa: E402
 
 UA = "night-globe/1.0 (https://github.com/beeptaro/night-globe; trending-search screensaver)"
-MIN_AGE = 55 * 60
+MIN_AGE = 85 * 60  # 地点が増えたので Open-Meteo の無料枠（1日1万回）に収まるよう間隔を空ける
 CHUNK = 90
 
 

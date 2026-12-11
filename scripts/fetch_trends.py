@@ -26,6 +26,12 @@ COUNTRIES = [
     "BR", "AR", "MX", "CO", "CL", "CA",
     "IN", "KR", "TW", "TH", "VN", "PH", "ID", "AU",
     "ZA", "NG", "KE", "EG", "SA",
+    # 2026-12 追加（60か国）
+    "AT", "BE", "CH", "CZ", "DK", "FI", "GR", "HU", "IE", "IL", "NO", "PT",
+    "RO", "UA", "SK", "BG", "HR", "RS", "LT", "LV", "EE", "SI", "AE", "QA",
+    "KW", "BH", "OM", "JO", "SG", "MY", "HK", "PK", "BD", "LK", "NP", "KZ",
+    "NZ", "GH", "DZ", "MA", "TN", "ET", "TZ", "UG", "SN", "ZW", "CM", "PE",
+    "VE", "EC", "UY", "PY", "BO", "CR", "PA", "GT", "DO", "PR", "HN", "SV",
 ]
 FEED = "https://trends.google.com/trending/rss?geo={geo}"
 HT = "{https://trends.google.com/trending/rss}"
@@ -40,6 +46,7 @@ WIKI_LANG = {
     "EG": "ar", "SA": "ar", "TR": "tr", "BR": "pt", "AR": "es", "MX": "es",
     "CO": "es", "CL": "es", "ES": "es", "FR": "fr", "DE": "de", "IT": "it",
     "NL": "nl", "SE": "sv", "PL": "pl",
+    "AT": "de", "BE": "fr", "CH": "de", "CZ": "cs", "DK": "da", "FI": "fi", "GR": "el", "HU": "hu", "IL": "he", "NO": "no", "PT": "pt", "RO": "ro", "UA": "uk", "SK": "sk", "BG": "bg", "HR": "hr", "RS": "sr", "LT": "lt", "LV": "lv", "EE": "et", "SI": "sl", "AE": "ar", "QA": "ar", "KW": "ar", "BH": "ar", "OM": "ar", "JO": "ar", "MY": "ms", "HK": "zh", "BD": "bn", "KZ": "ru", "DZ": "ar", "MA": "fr", "TN": "ar", "SN": "fr", "CM": "fr", "PE": "es", "VE": "es", "EC": "es", "UY": "es", "PY": "es", "BO": "es", "CR": "es", "PA": "es", "GT": "es", "DO": "es", "PR": "es", "HN": "es", "SV": "es",
 }
 HERE = Path(__file__).resolve().parent
 
@@ -294,6 +301,7 @@ def main():
                 raw = p.read_bytes()
             else:
                 raw = fetch(geo)
+                time.sleep(0.3)  # 国が多いので間隔を空ける
             words = parse(raw, ng)
             if not words:
                 raise ValueError("empty feed")
