@@ -43,6 +43,9 @@ RESORTS = [
     ("USJ", "ユニバーサル・スタジオ・ジャパン", 'USJ OR "ユニバーサル・スタジオ・ジャパン" OR ユニバ', '"Universal Studios Japan"', ("usj", "ユニバーサル", "ユニバ", "universal studios japan")),
     ("UBR", "ユニバーサル北京リゾート", '"ユニバーサル北京" OR "ユニバーサル・スタジオ北京"', '"Universal Beijing" OR "Universal Studios Beijing"', ("北京", "universal beijing", "universal studios beijing")),
 ]
+RESORT_EN = {"WDW": "Walt Disney World Resort", "DLR": "Disneyland Resort", "DLP": "Disneyland Paris", "TDR": "Tokyo Disney Resort",
+             "HKDL": "Hong Kong Disneyland Resort", "SHDR": "Shanghai Disney Resort", "UOR": "Universal Orlando Resort",
+             "USH": "Universal Studios Hollywood", "USJ": "Universal Studios Japan", "UBR": "Universal Beijing Resort"}
 PARKS = [
     # id, resort, 日本語名, Wikipedia英語版の記事名, 国コード, lat, lon, timezone
     (6, "WDW", "マジック・キングダム", "Magic Kingdom", "US", 28.417663, -81.581212, "America/New_York"),
@@ -185,7 +188,7 @@ def main():
     resorts = []
     refreshed = 0
     for code, name, *_ in RESORTS:
-        r = {"code": code, "name": name, "news": prev_resorts.get(code, {}).get("news", []),
+        r = {"code": code, "name": name, "en": RESORT_EN.get(code, name), "news": prev_resorts.get(code, {}).get("news", []),
              "news_at": prev_resorts.get(code, {}).get("news_at", "")}
         resorts.append(r)
     by_code = {r["code"]: r for r in resorts}
@@ -205,7 +208,7 @@ def main():
     opened = 0
     for pid, resort, ja, wiki, cc, lat, lon, tz in PARKS:
         old = prev_parks.get(pid, {})
-        p = {"id": pid, "resort": resort, "name": ja, "cc": cc, "lat": lat, "lon": lon, "tz": tz,
+        p = {"id": pid, "resort": resort, "name": ja, "en": wiki, "cc": cc, "lat": lat, "lon": lon, "tz": tz,
              "qt": QT_PAGE.format(id=pid)}
         for k in ("open", "rides_open", "rides_total", "avg_wait", "waits", "qt_updated", "status_at", "p"):
             if k in old:

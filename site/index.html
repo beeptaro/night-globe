@@ -705,12 +705,17 @@ const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'
 const firstSentence=(t,max)=>{t=String(t||'');const m=t.match(/^.+?[。．.!?](\s|$)/);let x=(m?m[0]:t).trim();return x.length>max?x.slice(0,max-1)+'…':x};
 /* 調査ファイルの中身はここだけで決まる。full=false は自動ブリーフィング用の短い版 */
 const CATN={conflict:'武力衝突・安全保障',tension:'対立・緊張',protest:'抗議・デモ',disaster:'災害',crime:'事件・司法',politics:'政治・外交',aid:'人道・支援',economy:'経済',health:'保健・医療',science:'科学・技術',culture:'文化・社会',other:'その他'};
+/* 国名・地域名の英語表記（ニュース版・テーマパーク版で使う） */
+const regionEn=cc=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(String(cc||'').toUpperCase())||''}catch(e){return''}};
+/* パーク名の英語表記（データに en がまだない間の控え） */
+const PARK_EN={6:'Magic Kingdom',5:'EPCOT',7:"Disney's Hollywood Studios",8:"Disney's Animal Kingdom",16:'Disneyland',17:'Disney California Adventure',4:'Disneyland Park (Paris)',28:'Disney Adventure World',274:'Tokyo Disneyland',275:'Tokyo DisneySea',31:'Hong Kong Disneyland',30:'Shanghai Disneyland',65:'Universal Studios Florida',64:'Universal Islands of Adventure',67:'Universal Volcano Bay',334:'Universal Epic Universe',66:'Universal Studios Hollywood',284:'Universal Studios Japan',328:'Universal Studios Beijing'};
+const RESORT_EN={WDW:'Walt Disney World Resort',DLR:'Disneyland Resort',DLP:'Disneyland Paris',TDR:'Tokyo Disney Resort',HKDL:'Hong Kong Disneyland Resort',SHDR:'Shanghai Disney Resort',UOR:'Universal Orlando Resort',USH:'Universal Studios Hollywood',USJ:'Universal Studios Japan',UBR:'Universal Beijing Resort'};
 function newsRows(s,full){
   const w=s.w,c=s.c,bars=Math.max(1,Math.round(mag(w)*10));
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前`}
   const rows=[
     ['SUBJECT',w.head,'hl'+(w.sens?' sens':'')],
-    ['LOCATION',`${w.t}（${c.name}）`],
+    ['LOCATION',`${w.t}, ${c.name}`],
     ['CATEGORY',CATN[w.cat]||CATN.other],
     ['COVERAGE',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.d}媒体${ago?'\n'+ago+'から報道':''}`],
   ];
@@ -725,7 +730,7 @@ function parkRows(s,full){
   const ago=t=>{if(!t)return'';const mn=Math.max(1,Math.round((Date.now()-Date.parse(t))/6e4));return mn<60?`${mn}分前`:mn<2880?`${Math.floor(mn/60)}時間前`:`${Math.floor(mn/1440)}日前`};
   const rows=[
     ['SUBJECT',w.t,'big'],
-    ['RESORT',`${c.name}（${regionJa(c.cc)||c.cc}）`],
+    ['RESORT',`${c.name}, ${regionEn(c.cc)||c.cc}`],
     ['STATUS',w.open?`運営中・稼働アトラクション ${w.ro}/${w.rt}${w.avg?`\n平均待ち時間 ${w.avg}分`:''}`:'閉園中'],
     ['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`],
   ];
@@ -819,7 +824,7 @@ function narration(s){
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
   const wx=WX.get(s.p),wj=wx?`現地は${wx.ja}、${Math.round(wx.t)}℃。`:'';
   if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`:`${w.t}は現在閉園中。${wj}`}
-  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${c.name}・${w.t}より報告。${h}`}
+  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${w.t}（${c.name}）より報告。${h}`}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
   const sm=(w.p||w.n&&w.n[0])?summaryOf(s).split('\n')[0]:'';
@@ -923,7 +928,7 @@ function stepBrief(t,dt){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:s.c.special?16000:Math.min(13000,7500+B.total*25)))endBrief();
   }else if(B.phase==='out'){
-    if(t-B.t0>900){B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?1800:0)}
+    if(t-B.t0>900){B.phase='idle';restoreSlot();B.slot=null;document.body.classList.remove('brief');B.next=t+(briefOn?(reduce?4000:11000+rnd()*5000):0)}
   }
 }
 function drawReticle(t){
@@ -1012,8 +1017,8 @@ async function loadNews(){
       if(!x||typeof x.t!=='string'||!isFinite(x.lat)||!isFinite(x.lon))continue;
       const lon=+x.lon,lat=+x.lat,iso=String(x.iso||'').slice(0,2);
       const prof=profOf(x.p);
-      const label=prof&&prof.l==='ja'?prof.t.replace(/\s*\(.*\)$/,''):String(x.place||'').slice(0,40);
-      const c={code:iso||'XX',name:regionJa(iso)||String(x.cname||'').slice(0,40),tz:null,a:[[lon,lat]],w:[],news:true};
+      const label=String(x.place||'').split(',')[0].trim().slice(0,40)||(prof?prof.t.replace(/\s*\(.*\)$/,''):'');
+      const c={code:iso||'XX',name:String(x.cname||'').slice(0,40)||regionEn(iso)||regionJa(iso),tz:null,a:[[lon,lat]],w:[],news:true};
       const news=[{t:String(x.t).slice(0,180),u:x.u,src:String(x.src||'').slice(0,60)},...(Array.isArray(x.more)?x.more:[])].filter(n=>n&&typeof n.t==='string'&&okUrl(n.u)).slice(0,4).map(n=>({t:String(n.t).slice(0,180),u:n.u,src:String(n.src||'').slice(0,60),sn:''}));
       const cat=CATN[x.cat]?x.cat:'other';
       const w={t:label||'?',head:String(x.t).slice(0,180),v:Math.max(100,Math.min(5000,Math.round((+x.score||1)*80))),s:typeof x.first==='string'?x.first:null,n:news,p:prof,cat,sens:SENS.has(cat)||!!x.ng,d:Math.max(1,+x.d||1)};
@@ -1038,13 +1043,13 @@ async function loadParks(){
     if(!r.ok)throw new Error(r.status);
     const d=await r.json(),t=Date.parse(d.updated);
     if(!Array.isArray(d.parks)||!t)throw new Error('bad data');
-    const news={};for(const x of d.resorts||[])if(x&&typeof x.code==='string')news[x.code]={name:String(x.name||'').slice(0,40),n:(Array.isArray(x.news)?x.news:[]).filter(n=>n&&typeof n.t==='string'&&okUrl(n.u)).slice(0,6).map(n=>({t:String(n.t).slice(0,180),u:n.u,src:String(n.src||'').slice(0,60),s:typeof n.s==='string'?n.s:null,sn:''}))};
+    const news={};for(const x of d.resorts||[])if(x&&typeof x.code==='string')news[x.code]={name:String(x.en||RESORT_EN[x.code]||x.name||'').slice(0,40),n:(Array.isArray(x.news)?x.news:[]).filter(n=>n&&typeof n.t==='string'&&okUrl(n.u)).slice(0,6).map(n=>({t:String(n.t).slice(0,180),u:n.u,src:String(n.src||'').slice(0,60),s:typeof n.s==='string'?n.s:null,sn:''}))};
     const next=[];
     for(const p of d.parks){
       if(!p||!isFinite(p.lat)||!isFinite(p.lon)||typeof p.name!=='string')continue;
       const rs=news[p.resort]||{name:'',n:[]};
       const c={code:'P'+(+p.id||0),rc:String(p.resort||'').slice(0,6),name:rs.name,cc:String(p.cc||'').slice(0,2),tz:typeof p.tz==='string'?p.tz:null,a:[[+p.lon,+p.lat]],w:[],park:true};
-      const w={t:p.name.slice(0,40),open:!!p.open,ro:+p.rides_open||0,rt:+p.rides_total||0,avg:+p.avg_wait||0,waits:(Array.isArray(p.waits)?p.waits:[]).filter(x=>x&&typeof x.name==='string'&&isFinite(x.min)&&x.min>0).slice(0,5).map(x=>({name:x.name.slice(0,60),min:Math.round(+x.min)})),n:rs.n,s:rs.n[0]?rs.n[0].s:null,p:profOf(p.p),qt:okUrl(p.qt)?p.qt:'',v:p.open?2600:600};
+      const w={t:String(p.en||PARK_EN[+p.id]||p.name).slice(0,40),open:!!p.open,ro:+p.rides_open||0,rt:+p.rides_total||0,avg:+p.avg_wait||0,waits:(Array.isArray(p.waits)?p.waits:[]).filter(x=>x&&typeof x.name==='string'&&isFinite(x.min)&&x.min>0).slice(0,5).map(x=>({name:x.name.slice(0,60),min:Math.round(+x.min)})),n:rs.n,s:rs.n[0]?rs.n[0].s:null,p:profOf(p.p),qt:okUrl(p.qt)?p.qt:'',v:p.open?2600:600};
       c.w=[w];
       const old=slots.find(o=>o.c.code===c.code);
       next.push({c,p:[+p.lon,+p.lat],w,al:old?old.al:0,vis:1,out:false,swap:Infinity,pulse:0});
@@ -1078,9 +1083,9 @@ if(FEED==='parks'){
   loadNews();setInterval(loadNews,5*60e3);
 }else{
   loadTrends();setInterval(loadTrends,5*60e3);
-  setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
-    const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 }
+setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
+    const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
 $('bFeed').onclick=()=>{const q=new URLSearchParams(location.search);const nx={trends:'news',news:'parks',parks:''}[FEED];if(nx)q.set('feed',nx);else q.delete('feed');const qs=q.toString();location.search=qs?'?'+qs:'';};
