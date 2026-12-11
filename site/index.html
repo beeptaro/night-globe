@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>世界検索ブリーフィング</title>
+<title>SIGNAL ROOM // 世界検索ブリーフィング</title>
 <meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work, with three feeds: trending searches, world news by location, and theme parks. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. A green dot-matrix clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap">
@@ -43,7 +43,8 @@ body.calm #cv{cursor:none}
 </style>
 <header class="ui head">
 <p class="sys" id="sysl">&gt; signal_room --live --sectors 30</p>
-<h1 id="ttl">世界検索ブリーフィング</h1>
+<h1 id="ttlh">SIGNAL ROOM <span class="ttlsub">// <span id="ttl">世界検索ブリーフィング</span></span></h1>
+<style>#ttlh{letter-spacing:.04em}#ttlh .ttlsub{font-size:.46em;letter-spacing:0;opacity:.8;white-space:nowrap}@media(max-width:600px){#ttlh .ttlsub{display:block;font-size:.55em;margin-top:2px}}</style>
 <p><span id="desc">世界30か国の急上昇ワードを受信中。注目のシグナルを順に解析します。</span><span id="live"></span> <span id="load">地形データ読込中</span><span class="cur"></span></p>
 </header>
 
@@ -1016,7 +1017,7 @@ async function loadParks(){
 if(FEED==='parks'){
   document.title='テーマパーク・ブリーフィング';
   $('sysl').textContent='> park_ops --live --parks 19';
-  $('ttl').textContent='テーマパーク・ブリーフィング';
+  $('ttl').textContent='テーマパーク・ブリーフィング';document.title='SIGNAL ROOM // テーマパーク・ブリーフィング';
   $('desc').textContent='世界のディズニーとユニバーサル19パークを監視中。開園中のパークを順に巡回し、最新ニュースを報告します。閉園中のパークは暗く表示しています。';
   $('bFeed').textContent='FEED: テーマパーク';
   $('credit').hidden=false;
@@ -1026,7 +1027,7 @@ if(FEED==='parks'){
 }else if(FEED==='news'){
   document.title='世界ニュース・ブリーフィング';
   $('sysl').textContent='> news_room --live --source gdelt';
-  $('ttl').textContent='世界ニュース・ブリーフィング';
+  $('ttl').textContent='世界ニュース・ブリーフィング';document.title='SIGNAL ROOM // 世界ニュース・ブリーフィング';
   $('desc').textContent='世界の報道から、いま多く伝えられている出来事を場所ごとに受信中。どこで起きているのかを順に示します。';
   $('bFeed').textContent='FEED: 国際ニュース';
   document.querySelector('#info h2').textContent='受信中のニュース';
