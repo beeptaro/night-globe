@@ -189,6 +189,7 @@ body.brief .head{opacity:.35}
 <button id="bClose">[ CLOSE ]</button>
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
+<div class="opt"><span>GLOBE</span><button id="cfgGlobe" aria-pressed="false">LINE</button><small style="color:var(--dim);font-size:12px">TYPE＝陸地を各国の急上昇ワードで描く</small></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
 <div class="opt"><span>NIGHT</span><button id="cfgNight" aria-pressed="true">AUTO 23–7</button><small style="color:var(--dim);font-size:12px">夜は暗く・効果音と割り込み音を止める</small></div>
 <div class="opt"><span>ERRORS</span><small id="cfgErr" style="color:var(--dim);font-size:12px">なし</small></div>
@@ -508,6 +509,8 @@ const CFG=(()=>{
   /* 画面焼け対策：3分ごとに固定表示を小さな円周上でずらす */
   let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
+    const gb=()=>{const b=$('cfgGlobe');b.textContent=TYPE.on?'TYPE':'LINE';b.setAttribute('aria-pressed',TYPE.on)};$('cfgGlobe').onclick=()=>{TYPE.on=!TYPE.on;gb()};gb();
+    if(/[?&]globe=type\b/.test(location.search))TYPE.on=true,gb();
     $('cfgNight').onclick=()=>{nightAuto=!nightAuto;try{localStorage.setItem('ng_night',nightAuto?'1':'0')}catch(e){}nightBtn();nightTick()};nightBtn();nightTick();
     setInterval(nightTick,60e3);setInterval(shift,180e3);
     document.querySelectorAll('#cfg [data-theme]').forEach(b=>b.onclick=()=>theme(b.dataset.theme,true));
@@ -533,6 +536,64 @@ function drawGlobe(){
 }
 const center=()=>[-rot[0],-rot[1]];
 
+/* ---------- 文字の地球儀：陸地を、その国の急上昇ワードの文字列で埋める ---------- */
+const TYPE=(()=>{
+  let on=false;try{on=localStorage.getItem('ng_globe')==='type'}catch(e){}
+  let rows=[],built=false,building=false;
+  const H_DEG=1.55,GAP=2.15;
+  function ownerAt(lon,lat){ /* いちばん近い受信国の代表都市（14°以内） */
+    let best=null,bd=14*DEG;
+    for(const c of C){if(!c.w||!c.w.length)continue;for(const a of c.a){const d=d3.geoDistance(a,[lon,lat]);if(d<bd){bd=d;best=c}}}
+    return best;
+  }
+  async function build(){
+    if(!land||building)return;building=true;
+    const out=[],cur=new Map();let k=0;
+    for(let lat=72;lat>-56;lat-=GAP){
+      const cl=Math.max(.2,Math.cos(lat*DEG));let lon=-180+(Math.abs(lat*7)%3);
+      while(lon<180){
+        if(++k%400===0)await new Promise(r=>setTimeout(r,0));
+        if(!d3.geoContains(land,[lon,lat])){lon+=1.1/cl;continue}
+        const c=ownerAt(lon,lat);let t,cc=null,w=null;
+        if(c){const i=cur.get(c.code)||0;w=c.w[i%c.w.length];cur.set(c.code,i+1);t=w.t;cc=c}else{t='·····'}
+        t=String(t).slice(0,18);
+        const wd=(t.length*.52*H_DEG+.5)/cl;
+        if(!d3.geoContains(land,[lon+wd*.9,lat])){lon+=1.1/cl;continue}
+        out.push({p:[lon,lat],t,c:cc,w});lon+=wd+.7/cl;
+      }
+    }
+    rows=out;built=true;building=false;
+  }
+  const oc=document.createElement('canvas'),octx=oc.getContext('2d');let lastT=-1e9,lastKey='';
+  function draw(t){
+    if(!on)return false;if(!built){build();return false}
+    /* 文字が多いので、別の画面に描いておいて 1/15 秒ごとに描き直す */
+    const key=[W,H,dpr,PAL.name].join();
+    if(t-lastT>66||key!==lastKey){lastT=t;lastKey=key;
+      if(oc.width!==Math.round(W*dpr)||oc.height!==Math.round(H*dpr)){oc.width=Math.round(W*dpr);oc.height=Math.round(H*dpr)}
+      octx.setTransform(1,0,0,1,0,0);octx.clearRect(0,0,oc.width,oc.height);octx.setTransform(dpr,0,0,dpr,0,0);
+      paint(octx);
+    }
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(oc,0,0);ctx.restore();
+    return true;
+  }
+  function paint(ctx){
+    const c=center(),RZ=proj.scale(),fs=Math.max(7,Math.round(RZ*H_DEG*DEG*1.02)),tg=B.slot&&B.slot.w;
+    ctx.save();ctx.font=FONT(fs);ctx.textAlign='left';ctx.textBaseline='middle';
+    for(const r of rows){
+      const dist=d3.geoDistance(r.p,c);if(dist>1.42)continue;
+      const xy=proj(r.p);if(!xy)continue;
+      const cosA=Math.cos(dist),n=night(r.p),hot=r.w&&tg&&r.w.t===tg.t;
+      const a=Math.min(1,Math.max(0,(cosA-.08)*2.2))*(r.c?(.22+.5*n+(r.w&&r.w.v>=5000?.15:0)):.12);
+      if(a<.03)continue;
+      ctx.globalAlpha=hot?Math.min(1,a+.5):a;ctx.fillStyle=hot?P('hi'):n>.5?P('ink'):P('dim');
+      ctx.fillText(r.t,xy[0],xy[1]);
+    }
+    ctx.restore();
+  }
+  function rebuild(){built=false}
+  return{draw,rebuild,get on(){return on},set on(v){on=v;try{localStorage.setItem('ng_globe',v?'type':'line')}catch(e){}}};
+})();
 function drawDust(t){
   const c=center();ctx.fillStyle=P('ink');
   for(const d of dust){
@@ -590,6 +651,7 @@ function drawWords(t,dt){
     ctx.fillStyle=lit?(hot>.45?P('hi'):P('ink')):P('dim');
     ctx.shadowColor=lit?P('ph',.9):P('ph',.25);
     ctx.shadowBlur=Math.min(12,(lit?fs*.5:fs*.15)*(1+it.pz));
+    if(TYPE.on){ctx.save();ctx.shadowBlur=0;ctx.globalAlpha*=.85;ctx.lineWidth=Math.max(3,fs*.28);ctx.lineJoin='round';ctx.strokeStyle=P('bg');ctx.strokeText(it.s.w.t,tx,ty);ctx.restore()}
     ctx.fillText(it.s.w.t,tx,ty);
     if(it.pz>0&&blinkOn){ctx.fillRect(tx+it.tw/2+3,ty-fs*.62,fs*.42,fs*.68)}
     ctx.shadowBlur=0;
@@ -637,7 +699,7 @@ function frameBody(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale(R*zoom);
   proj.rotate(rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
+  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
 }
 
@@ -1090,7 +1152,7 @@ async function loadTrends(){
       c.next=0;
       for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
     }
-    GLOBAL.build();
+    GLOBAL.build();TYPE.rebuild();
     if(live&&t!==updated)SND.fx.chirp();
     updated=t;live=true;renderList();
   }catch(e){}
