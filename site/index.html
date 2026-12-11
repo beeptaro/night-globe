@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SIGNAL ROOM // 世界検索ブリーフィング</title>
+<title>SIGNAL ROOM // WORLD SEARCH BRIEFING</title>
 <meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work, with three feeds: trending searches, world news by location, and theme parks. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. A green dot-matrix clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap">
@@ -43,8 +43,8 @@ body.calm #cv{cursor:none}
 </style>
 <header class="ui head">
 <p class="sys" id="sysl">&gt; signal_room --live --sectors 30</p>
-<h1 id="ttlh">SIGNAL ROOM <span class="ttlsub">// <span id="ttl">世界検索ブリーフィング</span></span></h1>
-<style>#ttlh{letter-spacing:.04em}#ttlh .ttlsub{font-size:.46em;letter-spacing:0;opacity:.8;white-space:nowrap}@media(max-width:600px){#ttlh .ttlsub{display:block;font-size:.55em;margin-top:2px}}</style>
+<h1 id="ttlh">SIGNAL ROOM <span class="ttlsub">// <span id="ttl">WORLD SEARCH BRIEFING</span></span></h1>
+<style>#ttlh{letter-spacing:.04em}#ttlh .ttlsub{font-size:.46em;letter-spacing:.08em;opacity:.8;white-space:nowrap}@media(max-width:600px){#ttlh .ttlsub{display:block;font-size:.55em;margin-top:2px}}</style>
 <p><span id="desc">世界30か国の急上昇ワードを受信中。注目のシグナルを順に解析します。</span><span id="live"></span> <span id="load">地形データ読込中</span><span class="cur"></span></p>
 </header>
 
@@ -98,11 +98,11 @@ body.calm .seg{opacity:.85}
 </div>
 <div class="btns fade">
 <span class="aud"><button id="bAudio" aria-pressed="false">AUDIO: OFF</button><input id="vol" type="range" min="0" max="100" step="1" aria-label="音量"></span>
-<button id="bBrief" aria-pressed="true">ブリーフィング</button>
-<button id="bPause" aria-pressed="false">一時停止</button>
-<button id="bInfo" aria-pressed="false">ワード一覧</button>
-<button id="bFeed">FEED: 検索ワード</button>
-<button id="bFull">全画面</button>
+<button id="bBrief" aria-pressed="true" title="自動ブリーフィングの入/切">BRIEFING</button>
+<button id="bPause" aria-pressed="false" title="一時停止">PAUSE</button>
+<button id="bInfo" aria-pressed="false" title="受信中のワード一覧と説明">INDEX</button>
+<button id="bFeed" title="表示する情報の切り替え（検索ワード／国際ニュース／テーマパーク）">FEED: SEARCH</button>
+<button id="bFull" title="全画面表示">FULLSCREEN</button>
 </div>
 </footer>
 <style>
@@ -172,7 +172,7 @@ body.brief .head{opacity:.35}
 #info button{float:right;font:20px "VT323",monospace;color:var(--ph);background:none;border:1px solid var(--line);min-height:40px;padding:0 12px;cursor:pointer}
 </style>
 <aside id="info" aria-label="ワード一覧">
-<button id="bClose">[ 閉じる ]</button>
+<button id="bClose">[ CLOSE ]</button>
 <h2>受信中のシグナル</h2>
 <p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>音：BGMと効果音はすべてこのページの中で合成しています（外部の音源は使っていません）。<br>翻訳：<span id="trState"></span>（Chromeに内蔵された翻訳機能を使い、端末の中だけで処理しています）。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
 <div id="list"></div>
@@ -239,7 +239,7 @@ body.satv #recon,body.digest #recon{display:none}
 <div id="osd" aria-hidden="true"></div>
 <div id="sub" role="status"></div>
 <div id="readout" aria-hidden="true"></div>
-<div id="boot" aria-hidden="true"><pre id="bootTxt"></pre><p>クリックでスキップ</p></div>
+<div id="boot" aria-hidden="true"><pre id="bootTxt"></pre><p>CLICK TO SKIP</p></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -906,8 +906,8 @@ function drawReticle(t){
   ctx.restore();
 }
 $('bBrief').onclick=()=>{briefOn=!briefOn;$('bBrief').setAttribute('aria-pressed',briefOn);if(!briefOn&&B.phase!=='idle'&&!B.manual)endBrief();if(briefOn)B.next=performance.now()+600};
-$('bPause').onclick=()=>{paused=!paused;$('bPause').setAttribute('aria-pressed',paused);$('bPause').textContent=paused?'再生':'一時停止'};
-$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('bFull').textContent='全画面は使えません'}};
+$('bPause').onclick=()=>{paused=!paused;$('bPause').setAttribute('aria-pressed',paused);$('bPause').textContent=paused?'RESUME':'PAUSE'};
+$('bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('bFull').textContent='FULLSCREEN N/A'}};
 function closeInfo(){$('info').classList.remove('on');$('bInfo').setAttribute('aria-pressed','false');wake()}
 $('bInfo').onclick=()=>{const tsx=document.getElementById('trState');if(tsx)tsx.textContent=TR.state;const on=$('info').classList.toggle('on');$('bInfo').setAttribute('aria-pressed',on);wake()};
 $('bClose').onclick=closeInfo;
@@ -1017,9 +1017,9 @@ async function loadParks(){
 if(FEED==='parks'){
   document.title='テーマパーク・ブリーフィング';
   $('sysl').textContent='> park_ops --live --parks 19';
-  $('ttl').textContent='テーマパーク・ブリーフィング';document.title='SIGNAL ROOM // テーマパーク・ブリーフィング';
+  $('ttl').textContent='THEME PARK BRIEFING';document.title='SIGNAL ROOM // THEME PARK BRIEFING';
   $('desc').textContent='世界のディズニーとユニバーサル19パークを監視中。開園中のパークを順に巡回し、最新ニュースを報告します。閉園中のパークは暗く表示しています。';
-  $('bFeed').textContent='FEED: テーマパーク';
+  $('bFeed').textContent='FEED: PARKS';
   $('credit').hidden=false;
   document.querySelector('#info h2').textContent='監視中のパーク';
   document.querySelector('#info .note').textContent='開園状況と待ち時間：Queue-Times.com のデータです（約10分ごとに更新）。稼働中のアトラクションの割合・現地時刻・データの新しさから「運営中」を判定し、待ち時間は運営中のパークだけ、長い順に表示しています。ニュース：Googleニュースの検索結果から、各リゾートに関する見出しを集めています（日本語の記事を優先、約30分ごとに更新）。パークの説明はWikipediaの要約です。';
@@ -1027,9 +1027,9 @@ if(FEED==='parks'){
 }else if(FEED==='news'){
   document.title='世界ニュース・ブリーフィング';
   $('sysl').textContent='> news_room --live --source gdelt';
-  $('ttl').textContent='世界ニュース・ブリーフィング';document.title='SIGNAL ROOM // 世界ニュース・ブリーフィング';
+  $('ttl').textContent='WORLD NEWS BRIEFING';document.title='SIGNAL ROOM // WORLD NEWS BRIEFING';
   $('desc').textContent='世界の報道から、いま多く伝えられている出来事を場所ごとに受信中。どこで起きているのかを順に示します。';
-  $('bFeed').textContent='FEED: 国際ニュース';
+  $('bFeed').textContent='FEED: NEWS';
   document.querySelector('#info h2').textContent='受信中のニュース';
   document.querySelector('#info .note').textContent='GDELT Project が世界中の報道から抽出したデータを約10分ごとに取り込み、場所ごとにまとめています。見出しは各媒体の原文（主に英語）です。紛争・災害・事件の話題は照準を出さず、静かな表示にしています。場所の説明はWikipediaの要約です。';
   loadNews();setInterval(loadNews,5*60e3);
