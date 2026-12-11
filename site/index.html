@@ -163,6 +163,8 @@ body.brief .head{opacity:.35}
 <style>
 #info{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--ph);padding:max(20px,env(safe-area-inset-top)) 20px 20px;overflow-y:auto;transform:translateX(100%);transition:transform .35s steps(6);font:14px/1.6 "DotGothic16",monospace}
 #info.on{transform:none}
+#dossier dd.glob{color:#ffc45c}
+#info .row.glob b{color:#ffc45c}
 #cfg{clear:both;margin:4px 0 18px;padding:10px 12px 12px;border:1px solid var(--line);background:rgba(var(--phr),.04)}
 #cfg h3{margin:0 0 8px;font:400 18px/1 "VT323",monospace;letter-spacing:.12em;color:var(--ph)}
 #cfg h3::before{content:"> "}
@@ -188,6 +190,7 @@ body.brief .head{opacity:.35}
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
+<div class="opt"><span>NIGHT</span><button id="cfgNight" aria-pressed="true">AUTO 23–7</button><small style="color:var(--dim);font-size:12px">夜は暗く・効果音と割り込み音を止める</small></div>
 </section>
 <h2>受信中のシグナル</h2>
 <p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>音：BGMと効果音はすべてこのページの中で合成しています（外部の音源は使っていません）。<br>翻訳：<span id="trState"></span>（Chromeに内蔵された翻訳機能を使い、端末の中だけで処理しています）。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
@@ -232,13 +235,19 @@ body.brief .head{opacity:.35}
 #tag.on{display:block}
 #tag::before{content:"";position:absolute;left:-16px;bottom:10px;border:8px solid transparent;border-right-color:rgba(214,160,60,.88)}
 body.satv #recon,body.digest #recon{display:none}
+/* 画面焼け対策：固定表示を数分ごとに数ピクセルずらす */
+.head,.foot,#dossier,#satCredit{translate:var(--sx,0px) var(--sy,0px);transition:translate 2s ease}
+/* 夜間モード：全体を暗く */
+#dim{position:fixed;inset:0;z-index:30;pointer-events:none;background:#000;opacity:0;transition:opacity 4s}
+:root.nightdim #dim{opacity:.38}
+:root.nightdim .seg{opacity:.6}
 .head{transition:opacity .25s}body.satv .head,body.chan .head{opacity:0}
-#bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(1.25) blur(.6px)}
+#bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(.9) brightness(.82) blur(.6px)}
 #bars::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
-#bars.on{display:block;animation:vhs .09s steps(2) infinite}
+#bars.on{display:block;animation:vhs .38s steps(2,jump-none) 1}
 #bars.cut{background:repeating-linear-gradient(to bottom,rgba(var(--hir),.16) 0 1px,rgba(0,0,0,.55) 1px 3px,rgba(var(--hir),.08) 3px 7px);filter:none}
 #osd.mini{font-size:clamp(22px,2.2vw,32px);top:auto;bottom:clamp(170px,22vh,230px);left:28px;text-shadow:0 0 6px rgba(var(--phr),.8)}
-@keyframes vhs{0%{transform:translate(0,0)}50%{transform:translate(-7px,2px) skewX(-1.5deg)}}
+@keyframes vhs{0%{transform:translate(0,0)}100%{transform:translate(-4px,1px) skewX(-.8deg)}}
 #osd{position:fixed;z-index:7;left:6%;top:8%;display:none;pointer-events:none;font:clamp(44px,7vw,108px)/1 "VT323",monospace;color:var(--ph);letter-spacing:.01em;text-shadow:0 0 10px rgba(var(--phr),.85),4px 0 rgba(255,0,190,.35),-4px 0 rgba(0,210,255,.35)}
 #osd.on{display:block}
 #sub{position:fixed;z-index:3;left:50%;bottom:clamp(110px,15vh,160px);transform:translateX(-50%);width:min(920px,calc(100% - 32px));text-align:center;pointer-events:none;font:clamp(17px,1.55vw,22px)/1.55 "DotGothic16",monospace;color:var(--hi);text-shadow:0 0 4px #000,0 0 10px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
@@ -254,7 +263,7 @@ body.satv #recon,body.digest #recon{display:none}
 </style>
 <div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><figure id="photo" class="ph"><figcaption class="hd"><span></span><b>RECON IMG</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><figure id="photo2" class="ph"><figcaption class="hd"><span></span><b>IMG 02</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
 <div id="crt"></div>
-<div id="bars" aria-hidden="true"></div>
+<div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
 <div id="sub" role="status"></div>
 <div id="readout" aria-hidden="true"></div>
@@ -471,14 +480,22 @@ const CFG=(()=>{
     if(save)try{localStorage.setItem('ng_theme',name)}catch(e){}
   }
   function cloudBtn(){const b=$('cfgCloud');b.textContent=CLOUD.on?'ON':'OFF';b.setAttribute('aria-pressed',CLOUD.on)}
+  let nightAuto=true;try{nightAuto=localStorage.getItem('ng_night')!=='0'}catch(e){}
+  const isNight=()=>{const h=new Date().getHours();return nightAuto&&(h>=23||h<7)};
+  function nightTick(){document.documentElement.classList.toggle('nightdim',isNight())}
+  function nightBtn(){const b=$('cfgNight');b.textContent=nightAuto?'AUTO 23–7':'OFF';b.setAttribute('aria-pressed',nightAuto)}
+  /* 画面焼け対策：3分ごとに固定表示を小さな円周上でずらす */
+  let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
+    $('cfgNight').onclick=()=>{nightAuto=!nightAuto;try{localStorage.setItem('ng_night',nightAuto?'1':'0')}catch(e){}nightBtn();nightTick()};nightBtn();nightTick();
+    setInterval(nightTick,60e3);setInterval(shift,180e3);
     document.querySelectorAll('#cfg [data-theme]').forEach(b=>b.onclick=()=>theme(b.dataset.theme,true));
     $('cfgCloud').onclick=()=>{CLOUD.on=!CLOUD.on;cloudBtn()};cloudBtn();
   }
   let start='green';try{start=localStorage.getItem('ng_theme')||'green'}catch(e){}
   const q=(location.search.match(/[?&]theme=(green|blue)\b/)||[])[1];
   theme(q||start,false);
-  return{init,theme,cloudBtn};
+  return{init,theme,cloudBtn,get quiet(){return isNight()}};
 })();
 
 function drawGlobe(){
@@ -555,6 +572,7 @@ function drawWords(t,dt){
     ctx.fillText(it.s.w.t,tx,ty);
     if(it.pz>0&&blinkOn){ctx.fillRect(tx+it.tw/2+3,ty-fs*.62,fs*.42,fs*.68)}
     ctx.shadowBlur=0;
+    if(it.s.w.g&&it.s.w.g.n>=2){ctx.font='13px "VT323",monospace';ctx.fillStyle='#ffc45c';ctx.globalAlpha=a*.9;ctx.fillText(`◆ GLOBAL ×${it.s.w.g.n}`,tx,ty+fs*.1+12)}
     hits.push({b:[tx-it.tw/2-4,it.box[1],tx+it.tw/2+4,it.box[3]],s:it.s});
   }
   ctx.globalAlpha=1;ctx.shadowBlur=0;
@@ -758,6 +776,7 @@ function dossierRows(s,full){
     ['ORIGIN',`${c.name} ／ ${pl.name}${pl.how==='match'?'（地名一致）':'（代表地点・推定）'}`],
     ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago+'急上昇':''}`],
   ];
+  if(w.g&&w.g.n>=2)rows.push(['GLOBAL',`${w.g.n}か国で同時に急上昇\n${w.g.names.slice(0,8).join('・')}${w.g.n>8?' ほか':''}`,'glob']);
   const why=reasonOf(s);
   rows.push(['WHY',why?`${why.text}${why.src?`／${why.src}`:''}${why.orig?`\n［自動翻訳・原文：${why.orig}］`:''}`:'関連報道なし（理由は未確認）']);
   if(!full){
@@ -777,7 +796,7 @@ function pickTarget(retry){
   for(const s of slots){
     if(!s.w||recent.includes(s.c.code))continue;
     if(s.c.park&&!s.w.open)continue;
-    const sc=mag(s.w)+night(s.p)*.25+(s.w.p||s.w.n?.35:0)+rnd()*.7-d3.geoDistance(s.p,c)*.08;
+    const sc=mag(s.w)+night(s.p)*.25+(s.w.p||s.w.n?.35:0)+(s.w.g?Math.min(.9,.25*s.w.g.n):0)+rnd()*.7-d3.geoDistance(s.p,c)*.08;
     if(sc>bs){bs=sc;best=s}
   }
   if(!best&&!retry){recent=[];return pickTarget(true)}
@@ -836,7 +855,8 @@ function narration(s){
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
   const why=reasonOf(s),cut=t=>t.length>70?t.slice(0,69)+'…':t;
   const sm=why?'関連報道：'+cut(why.text):(summaryOf(s).split('\n')[0]?cut(summaryOf(s).split('\n')[0]):'');
-  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${sm?'　'+sm:''}`;
+  const gl=w.g&&w.g.n>=2?`${w.g.n}か国で同時に上昇中。`:'';
+  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${gl}${sm?'　'+sm:''}`;
 }
 function tagLines(s){if(s.c.quake)return QUAKE.tag(s);return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
 function tagLines0(s){
@@ -970,7 +990,35 @@ $('bClose').onclick=closeInfo;
 
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const kv=v=>v>=10000?(v/10000)+'万':v>=1000?(v/1000)+'千':v;
-function renderList(){if(FEED==='news'){renderNewsList();return}if(FEED==='parks'){renderParkList();return}$('list').innerHTML=C.filter(c=>c.w.length).map(c=>{const top=c.w.slice().sort((a,b)=>b.v-a.v);return`<div class="row"><b>${esc(c.name)}</b><span>${top.map(w=>`${esc(w.t)} <i>${kv(w.v)}+</i>`).join('、')}</span></div>`}).join('')}
+/* ---------- 複数の国で同時に上がっている話題をまとめる ---------- */
+const GLOBAL=(()=>{
+  const norm=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  let groups=[];
+  function build(){
+    const par=new Map(),find=x=>{while(par.get(x)!==x){par.set(x,par.get(par.get(x)));x=par.get(x)}return x},uni=(a,b)=>{a=find(a);b=find(b);if(a!==b)par.set(a,b)};
+    const words=[];
+    for(const c of C)for(const w of c.w||[]){
+      const keys=[];const n=norm(w.t);if(n.length>=3)keys.push('w:'+n);
+      if(w.p&&w.p.t)keys.push('p:'+norm(w.p.t));
+      for(const nx of (w.n||[]).slice(0,2))if(nx.u)keys.push('u:'+nx.u);
+      if(!keys.length)continue;
+      for(const k of keys)if(!par.has(k))par.set(k,k);
+      for(let i=1;i<keys.length;i++)uni(keys[0],keys[i]);
+      words.push({c,w,k:keys[0]});
+    }
+    const by=new Map();for(const x of words){const r=find(x.k);(by.get(r)||by.set(r,[]).get(r)).push(x)}
+    groups=[];
+    for(const list of by.values()){
+      const cs=[...new Map(list.map(x=>[x.c.code,x.c])).values()];
+      const g=cs.length>=2?{n:cs.length,names:cs.map(c=>c.name),codes:cs.map(c=>c.code),label:list.slice().sort((a,b)=>b.w.v-a.w.v)[0].w.t,v:list.reduce((a,x)=>a+x.w.v,0)}:null;
+      for(const x of list)x.w.g=g;
+      if(g)groups.push(g);
+    }
+    groups.sort((a,b)=>b.n-a.n||b.v-a.v);
+  }
+  return{build,get list(){return groups}};
+})();
+function renderList(){if(FEED==='news'){renderNewsList();return}if(FEED==='parks'){renderParkList();return}$('list').innerHTML=(GLOBAL.list.length?`<div class="row glob"><b>◆ GLOBAL</b><span>${GLOBAL.list.slice(0,12).map(g=>`${esc(g.label)} <i>${g.n}か国</i>`).join('、')}</span></div>`:'')+C.filter(c=>c.w.length).map(c=>{const top=c.w.slice().sort((a,b)=>b.v-a.v);return`<div class="row"><b>${esc(c.name)}</b><span>${top.map(w=>`${esc(w.t)} <i>${kv(w.v)}+</i>`).join('、')}</span></div>`}).join('')}
 renderList();
 
 let updated=null,live=false;
@@ -1003,6 +1051,7 @@ async function loadTrends(){
       c.next=0;
       for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
     }
+    GLOBAL.build();
     if(live&&t!==updated)SND.fx.chirp();
     updated=t;live=true;renderList();
   }catch(e){}
@@ -1257,7 +1306,7 @@ const DIGEST=(()=>{
     const now=Date.now(),list=[];
     if(FEED==='parks'){for(const x of slots)if(x.w&&x.w.open&&x.w.waits&&x.w.waits[0])list.push({s:x,a:x.w.t,b:`${x.w.waits[0].name} ${x.w.waits[0].min}分`,v:x.w.waits[0].min})}
     else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:x.w.head||x.w.t,b:`${x.c.name}・${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
-    else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:`${x.c.name}${age<=60?`・${Math.max(1,Math.round(age))}分前から`:''}`,v:w.v*(age<=60?3:1)})}}
+    else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:w.g&&w.g.n>=2?`${w.g.n}か国で同時上昇（${w.g.names.slice(0,4).join('・')}${w.g.n>4?'ほか':''}）`:`${x.c.name}${age<=60?`・${Math.max(1,Math.round(age))}分前から`:''}`,v:w.v*(age<=60?3:1)*(w.g?1+w.g.n:1)})}}
     list.sort((p,q)=>q.v-p.v);const seen=new Set();return list.filter(x=>{const k=String(x.a).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);
   }
   function make(){
@@ -1464,6 +1513,8 @@ const SND=(()=>{
     chan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.28,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(i<d.length*.08?1:Math.pow(1-i/d.length,1.5))*.9;s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=900;const g=ac.createGain();g.gain.value=.22;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t);const o=ac.createOscillator(),og=ac.createGain();o.type='square';o.frequency.value=1960;og.gain.setValueAtTime(.05,t+.02);og.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(og);og.connect(sfxBus);o.start(t+.02);o.stop(t+.1)},
     chirp(){if(!live())return;const t=ac.currentTime;[0,.09,.18].forEach((dl,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(0,t+dl);g.gain.linearRampToValueAtTime(.035,t+dl+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dl+.08);o.connect(g);g.connect(sfxBus);o.start(t+dl);o.stop(t+dl+.1)})}
   };
+  /* 夜間モード中は効果音を鳴らさない（BGM・環境音はそのまま） */
+  for(const k of Object.keys(fx)){const o=fx[k];fx[k]=(...a)=>{if(typeof CFG!=='undefined'&&CFG.quiet)return;return o(...a)}}
   /* 自作曲（site/audio/playlist.json があればチャンネルに追加） */
   async function loadTracks(){
     try{const r=await fetch('audio/playlist.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
