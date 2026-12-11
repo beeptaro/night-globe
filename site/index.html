@@ -402,12 +402,32 @@ function size(){
 addEventListener('resize',size);size();
 
 const FONT=fs=>`${fs}px "VT323","DotGothic16",ui-monospace,monospace`;
+/* 背景のベクター風クロス線：地球儀の中心を通る十字＋薄い方眼＋交点の「+」 */
+function drawGrid(cx,cy){
+  const st=Math.max(56,Math.round(R*.2)),x0=cx-Math.ceil(cx/st)*st,y0=cy-Math.ceil(cy/st)*st,px=v=>Math.round(v)+.5;
+  ctx.save();ctx.lineWidth=1;
+  ctx.strokeStyle=P('ph',.05);ctx.beginPath();
+  for(let x=x0;x<=W;x+=st){ctx.moveTo(px(x),0);ctx.lineTo(px(x),H)}
+  for(let y=y0;y<=H;y+=st){ctx.moveTo(0,px(y));ctx.lineTo(W,px(y))}
+  ctx.stroke();
+  ctx.strokeStyle=P('ph',.26);ctx.beginPath();
+  for(let x=x0;x<=W;x+=st)for(let y=y0;y<=H;y+=st){if(Math.abs(x-cx)<1||Math.abs(y-cy)<1)continue;ctx.moveTo(px(x)-4,px(y));ctx.lineTo(px(x)+5,px(y));ctx.moveTo(px(x),px(y)-4);ctx.lineTo(px(x),px(y)+5)}
+  ctx.stroke();
+  ctx.strokeStyle=P('ph',.2);ctx.shadowColor=P('ph',.5);ctx.shadowBlur=4;ctx.beginPath();
+  ctx.moveTo(0,px(cy));ctx.lineTo(W,px(cy));ctx.moveTo(px(cx),0);ctx.lineTo(px(cx),H);ctx.stroke();ctx.shadowBlur=0;
+  ctx.strokeStyle=P('ph',.32);ctx.beginPath();const tk=st/4;
+  for(let x=cx%tk;x<=W;x+=tk){const big=Math.abs(((x-cx)/st)%1)<.01;const l=big?7:3;ctx.moveTo(px(x),px(cy)-l);ctx.lineTo(px(x),px(cy)+l)}
+  for(let y=cy%tk;y<=H;y+=tk){const big=Math.abs(((y-cy)/st)%1)<.01;const l=big?7:3;ctx.moveTo(px(cx)-l,px(y));ctx.lineTo(px(cx)+l,px(y))}
+  ctx.stroke();
+  ctx.restore();
+}
 function drawBg(t){
   ctx.fillStyle=P('bg');ctx.fillRect(0,0,W,H);
   ctx.fillStyle=P('ink');
   for(const s of stars){ctx.globalAlpha=s.a*.55*(reduce?1:.7+.3*Math.sin(t/1400+s.p));ctx.fillRect(s.x*W,s.y*H,s.r,s.r)}
   ctx.globalAlpha=1;
   const[cx,cy]=proj.translate();
+  drawGrid(cx,cy);
   const RZ=proj.scale(),g=ctx.createRadialGradient(cx,cy,RZ*.97,cx,cy,RZ*1.22);
   g.addColorStop(0,P('ph',.16));g.addColorStop(.3,P('ph',.05));g.addColorStop(1,P('ph',0));
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,RZ*1.22,0,7);ctx.fill();
