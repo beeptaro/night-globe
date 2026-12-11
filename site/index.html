@@ -191,6 +191,7 @@ body.brief .head{opacity:.35}
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
 <div class="opt"><span>NIGHT</span><button id="cfgNight" aria-pressed="true">AUTO 23–7</button><small style="color:var(--dim);font-size:12px">夜は暗く・効果音と割り込み音を止める</small></div>
+<div class="opt"><span>ERRORS</span><small id="cfgErr" style="color:var(--dim);font-size:12px">なし</small></div>
 </section>
 <h2>受信中のシグナル</h2>
 <p class="note">Google トレンドの急上昇ワード（数字は検索数のめやす）を約10分ごとに取り込んでいます。事件・事故・訃報に関わる語はできるだけ除いています。灯りの入れ替わりや脈打つ動きは演出です。ワードをクリックすると関連ニュースを開けます。<br>音：BGMと効果音はすべてこのページの中で合成しています（外部の音源は使っていません）。<br>翻訳：<span id="trState"></span>（Chromeに内蔵された翻訳機能を使い、端末の中だけで処理しています）。<br>衛星夜間画像：We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). VIIRS Black Marble 2016.</p>
@@ -587,8 +588,27 @@ function maybePulse(t){
 }
 
 let last=performance.now(),lastSun=0,lastUi=0,lastDraw=0;
+/* 描画中にエラーが起きても止まらないように：次の描画を先に予約し、エラーは記録して状態を立て直す */
+const ERR=(()=>{
+  let last=null,count=0,burst=0,burstAt=0;
+  function note(e,where){
+    count++;const msg=String(e&&e.message||e).slice(0,160);last={msg,where,at:new Date()};
+    try{console.error('[SIGNAL ROOM]',where,e)}catch(_){}
+    const now=Date.now();if(now-burstAt>5000){burst=0;burstAt=now}
+    if(++burst>=3){burst=0;try{if(B.phase!=='idle'){abortBrief(0)}}catch(_){}try{SAT.hide()}catch(_){}}
+    try{ctx.setTransform(dpr,0,0,dpr,0,0);ctx.globalAlpha=1;ctx.shadowBlur=0;ctx.restore&&0}catch(_){}
+    const el=document.getElementById('cfgErr');if(el){const p=n=>String(n).padStart(2,'0');el.textContent=`${count}件・最後 ${p(last.at.getHours())}:${p(last.at.getMinutes())} ${where}：${msg}`}
+  }
+  addEventListener('error',ev=>note(ev.error||ev.message,'script'));
+  addEventListener('unhandledrejection',ev=>{const r=ev.reason;if(r&&/abort|network|fetch/i.test(String(r.message||r)))return;note(r,'async')});
+  return{note,get count(){return count}};
+})();
 function frame(t){
-  if(document.body.classList.contains('calm')&&t-lastDraw<32){requestAnimationFrame(frame);return}
+  requestAnimationFrame(frame);
+  try{frameBody(t)}catch(e){ERR.note(e,'frame')}
+}
+function frameBody(t){
+  if(document.body.classList.contains('calm')&&t-lastDraw<32)return;
   lastDraw=t;
   const dt=Math.min(.1,(t-last)/1000);last=t;
   if(t-lastSun>3e4){S=sun();lastSun=t}
@@ -599,7 +619,6 @@ function frame(t){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawBg(t);drawGlobe();drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
-  requestAnimationFrame(frame);
 }
 
 const clockEl=$('clock');
@@ -821,7 +840,7 @@ function startBrief(s,manual){
   if(s.c.quake)AC.channel('PORT 3 * SEISMIC',true);
   B.from=rot.slice();
   const mob=W<600,dx=!mob&&W>900?16:0,dy=mob?32:0;
-  let lon=-(s.p[0]+dx);while(lon-B.from[0]>180)lon-=360;while(lon-B.from[0]<-180)lon+=360;
+  let lon=-(s.p[0]+dx);{const d=lon-B.from[0];if(isFinite(d))lon-=360*Math.round(d/360)}
   B.to=[lon,Math.max(-60,Math.min(60,-(s.p[1]*.85+dy)))];
   const ang=Math.hypot(lon-B.from[0],B.to[1]-B.from[1]);
   B.dur=reduce?1:Math.min(3600,1300+ang*14);
