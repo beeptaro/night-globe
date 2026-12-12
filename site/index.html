@@ -165,6 +165,8 @@ body.brief .head{opacity:.35}
 #info{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--ph);padding:max(20px,env(safe-area-inset-top)) 20px 20px;overflow-y:auto;transform:translateX(100%);transition:transform .35s steps(6);font:14px/1.6 "DotGothic16",monospace}
 #info.on{transform:none}
 #dossier dd.glob{color:#ffc45c}
+#dossier dd.why{color:var(--hi);font-size:1.04em;line-height:1.45}
+#dossier dd.hot{font-family:"VT323","DotGothic16",monospace;font-size:16px;line-height:1.2;color:var(--ink)}
 #info .row.glob b{color:#ffc45c}
 #cfg{clear:both;margin:4px 0 18px;padding:10px 12px 12px;border:1px solid var(--line);background:rgba(var(--phr),.04)}
 #cfg h3{margin:0 0 8px;font:400 18px/1 "VT323",monospace;letter-spacing:.12em;color:var(--ph)}
@@ -786,6 +788,9 @@ function drawWords(t,dt){
     const tw=ctx.measureText(s.w.t).width;
     items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-4,xy[1]-fs*1.25,xy[0]+tw/2+4,xy[1]-fs*.1]});
   }
+  /* ブリーフィング中は、対象以外のワードを隠す（GLOBAL ブリーフィングでは全部隠して各国の強さを見せる） */
+  if(B.phase!=='idle'&&B.slot){const keep=B.slot.c.special?null:B.slot;
+    for(let i=items.length-1;i>=0;i--){if(items[i].s!==keep){items[i].s.al=Math.max(0,items[i].s.al-dt*3);items.splice(i,1)}}}
   /* 同じ GLOBAL の話題は、地図上では一番大きい1か所だけに出す */
   {const best=new Map();for(const it of items){const g=it.s.w.g;if(g&&g.n>=2){const b=best.get(g);if(!b||it.m>b.m||(it.m===b.m&&it.cosA>b.cosA))best.set(g,it)}}
    for(let i=items.length-1;i>=0;i--){const it=items[i],g=it.s.w.g;if(g&&g.n>=2&&best.get(g)!==it){it.s.al=Math.max(0,it.s.al-dt*2);items.splice(i,1)}}}
@@ -865,7 +870,7 @@ function frameBody(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale((FLAT?FS:R)*zoom);
   proj.rotate(FLAT?[rot[0],0]:rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);RANK.step(t);RANK.draw(t);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);GTOPIC.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
+  drawBg(t);drawGlobe();if(!(B.phase==='idle'&&TYPE.draw(t)))drawDust(t);maybePulse(t);drawWords(t,dt);RANK.step(t);RANK.draw(t);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);GTOPIC.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
 }
 
@@ -1137,6 +1142,11 @@ function tagLines0(s){
   if(c.park)return[date,`AREA:${w.t}`,w.open?`OPEN:${w.ro}/${w.rt}`+(w.avg>0?`  AVG WAIT:${w.avg}min`:''):'STATUS:CLOSED'];
   if(c.news)return[date,area,`COVERAGE:${w.d} SOURCES`];
   return[date,area,`SIGNAL:${w.v.toLocaleString()}+`];
+}
+function rerenderDossier(){
+  dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
+  const done=B.typed>=B.total;B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=done?B.total:Math.min(B.typed,B.total);
+  if(done){const dds=dsBody.querySelectorAll('dd');B.rows.forEach((r,i)=>{if(dds[i])dds[i].textContent=r[1]})}
 }
 function showDossier(){
   const s=B.slot;intercept++;
@@ -1614,7 +1624,7 @@ const QUAKE=(()=>{
   function tag(s){const e=s.w.q,d=new Date(e.time),p=n=>String(n).padStart(2,'0');return[`EVENT:EARTHQUAKE M${e.mag.toFixed(1)}`,`TIME:${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z`,`DEPTH:${isFinite(e.depth)?e.depth.toFixed(0):'--'}km`]}
   /* 地球儀上：過去24時間の地震を小さな輪で */
   function draw(t){
-    if(!recent.length||SAT.on)return;const c=center();
+    if(!recent.length||SAT.on)return;const c=center();if(B.phase!=='idle'&&!(B.slot&&B.slot.c.quake))return;
     ctx.save();ctx.lineWidth=1;
     for(const e of recent){const p=[e.lon,e.lat];if(vd(p,c)>1.45)continue;const xy=proj(p);if(!xy)continue;
       const age=(Date.now()-e.time)/864e5,r0=2+e.mag*1.6,ph=((t/1800)+e.lon*.01)%1;
@@ -1671,33 +1681,57 @@ function recentPush(code){recent.push(code);if(recent.length>7)recent.shift()}
 const GTOPIC=(()=>{
   let cur=null;const done=new Map();
   const recent=g=>{const k=g.label.toLowerCase();return Date.now()-(done.get(k)||0)<25*6e4};
+  const fmt=v=>v>=1e6?Math.round(v/1e5)/10+'M':v>=1e3?Math.round(v/100)/10+'K':String(v);
   function make(src){
-    done.set(src.w.g.label.toLowerCase(),Date.now());recentPush(src.c.code);
-    const w=src.w,g=w.g,pts=[];
-    for(const code of g.codes){const c=C.find(x=>x.code===code);if(c&&c.a&&c.a[0])pts.push({p:c.a[0],name:c.name})}
-    const ctr=pts.length?d3.geoCentroid({type:'MultiPoint',coordinates:pts.map(x=>x.p)}):src.p;
-    const n0=w.n&&w.n[0];
-    const links=[[`https://www.google.com/search?q=${encodeURIComponent(w.t)}`,'Googleで検索']];
-    if(n0&&okUrl(n0.u))links.push([n0.u,`関連報道を開く（${n0.src||'news'}）`]);
-    cur={pts,src};
-    return specialSlot('GL',{gtopic:true,mapOnly:true,name:'GLOBAL',rc:'GLOBAL'},{t:w.t,v:w.v,g,src:w,links},ctr,'GLOBAL');
+    const g=src.w.g;done.set(g.label.toLowerCase(),Date.now());recentPush(src.c.code);
+    /* 国ごとの強さ：その話題のワードを各国から集め、都市まで推定する */
+    const by=new Map();
+    for(const c of C)for(const w of c.w||[]){if(w.g!==g)continue;const o=by.get(c.code);if(o&&o.v>=w.v)continue;
+      const pl=resolvePlace(c,w);by.set(c.code,{c,w,p:pl.p,name:c.name,city:pl.name,how:pl.how,v:w.v})}
+    const pts=[...by.values()].sort((a,b)=>b.v-a.v);
+    const ctr=pts.length?d3.geoCentroid({type:'MultiPoint',coordinates:pts.slice(0,8).map(x=>x.p)}):src.p;
+    /* 理由：関連報道の見出しを、違う国・違う媒体から最大2本 */
+    const why=[];const seen=new Set();
+    for(const x of pts){if(why.length>=2)break;const n=(x.w.n||[])[0];if(!n||!n.t||seen.has(n.u||n.t)||seen.has(n.src))continue;seen.add(n.u||n.t);if(n.src)seen.add(n.src);why.push({t:n.t,src:n.src||'',u:n.u,c:x.c,tr:''})}
+    const links=[[`https://www.google.com/search?q=${encodeURIComponent(src.w.t)}`,'Googleで検索']];
+    for(const y of why)if(okUrl(y.u))links.push([y.u,`関連報道を開く（${y.src||'news'}）`]);
+    const prof=pts.map(x=>x.w.p).find(p=>p&&p.x);
+    cur={pts,why,g};
+    const slot=specialSlot('GL',{gtopic:true,mapOnly:true,name:'GLOBAL',rc:'GLOBAL'},{t:src.w.t,v:src.w.v,g,src:src.w,links,prof},ctr,'GLOBAL');
+    /* 外国語の見出しは自動翻訳（間に合えば表示に反映） */
+    why.forEach(y=>{if(/[぀-ヿ一-鿿]/.test(y.t))return;TR.tr(y.t,langOf(y.c,y.t)).then(r=>{if(r&&r!==y.t){y.tr=r;if(B.slot===slot){B.rows=rows(slot);if(typeof rerenderDossier==='function')rerenderDossier()}}}).catch(()=>{})});
+    return slot;
   }
   function rows(s){
-    const w=s.w.src,g=s.w.g,n0=w.n&&w.n[0];
-    const r=[['SUBJECT',s.w.t,'big'],['GLOBAL',`${g.n}か国で同時に急上昇`,'glob'],['COUNTRIES',g.names.join('・')]];
-    if(n0&&n0.t)r.push(['WHY',`${n0.t}${n0.src?`／${n0.src}`:''}`]);
-    if(w.p&&w.p.x)r.push(['SUMMARY',firstSentence(w.p.x,90),'prof']);
+    const g=s.w.g,mx=cur.pts.length?cur.pts[0].v:1;
+    const r=[['SUBJECT',s.w.t,'big']];
+    cur.why.forEach((y,i)=>r.push([i?'':'WHY',`${y.tr||y.t}${y.src?`／${y.src}`:''}${y.tr?`\n［自動翻訳・原文：${y.t}］`:''}`,i?'':'why']));
+    if(!cur.why.length)r.push(['WHY','関連報道なし（理由は未確認）']);
+    r.push(['GLOBAL',`${g.n}か国で同時に急上昇`,'glob']);
+    cur.pts.slice(0,5).forEach((x,i)=>{const bars=Math.max(1,Math.round(10*Math.sqrt(x.v/mx)));
+      r.push([i?'':'HOTSPOTS',`#${i+1} ${x.name}・${x.city}${x.how==='match'?'':'（推定）'}\n${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${x.v.toLocaleString()}+`,'hot'])});
+    if(cur.pts.length>5)r.push(['',`ほか ${cur.pts.length-5}か国：${cur.pts.slice(5,13).map(x=>x.name).join('・')}${cur.pts.length>13?' など':''}`]);
+    if(s.w.prof)r.push(['SUMMARY',firstSentence(s.w.prof.x,90),'prof']);
     return r;
   }
-  function say(s){const t=s.w.t.length>28?s.w.t.slice(0,27)+'…':s.w.t;return`「${t}」が${s.w.g.n}か国で同時に急上昇。`}
-  function mark(s){for(const x of slots)if(x.w&&x.w.g===s.w.g)x.pulse=1}
+  function say(s){const t=s.w.t.length>28?s.w.t.slice(0,27)+'…':s.w.t,top=cur&&cur.pts[0];return`「${t}」が${s.w.g.n}か国で同時に急上昇。${top?`最も多いのは${top.name}。`:''}`}
+  function mark(s){}
   function draw(t){
-    const s=B.slot;if(!s||!s.c.gtopic||!cur||(B.phase!=='hold'&&B.phase!=='lock'))return;const c=center();
-    ctx.save();ctx.font='15px "VT323",monospace';ctx.textBaseline='middle';
-    cur.pts.forEach((x,i)=>{if(vd(x.p,c)>1.5)return;const xy=proj(x.p);if(!xy)return;const ph=((t/1400)+i*.13)%1;
-      ctx.globalAlpha=.9*(1-ph);ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(xy[0],xy[1],4+ph*22,0,7);ctx.stroke();
-      ctx.globalAlpha=.95;ctx.fillStyle=P('hi');ctx.fillRect(xy[0]-2,xy[1]-2,4,4);
-      if(B.phase==='hold'){ctx.globalAlpha=.75;ctx.fillStyle=P('ink');ctx.fillText(x.name,xy[0]+8,xy[1]-9)}});
+    const s=B.slot;if(!s||!s.c.gtopic||!cur||B.phase==='idle')return;const c=center();
+    ctx.save();
+    /* 地図を暗く沈め、話題の上がっている場所だけを示す */
+    ctx.fillStyle=P('bg',.5);ctx.fillRect(0,0,W,H);
+    const mx=cur.pts.length?cur.pts[0].v:1,k=B.phase==='hold'?(t-B.t0)/1000:0;
+    ctx.textBaseline='middle';const boxes=[];
+    cur.pts.forEach((x,i)=>{if(vd(x.p,c)>1.5)return;const xy=proj(x.p);if(!xy)return;
+      const sz=Math.sqrt(x.v/mx),ap=B.phase==='hold'?Math.min(1,Math.max(0,(k-i*.12)*2.5)):.5,ph=((t/1400)+i*.13)%1;
+      ctx.globalAlpha=ap*(1-ph)*.9;ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(xy[0],xy[1],4+ph*(10+30*sz),0,7);ctx.stroke();
+      /* 強さの柱 */
+      const hgt=8+56*sz;ctx.globalAlpha=ap;ctx.fillStyle=P('ph',.35);ctx.fillRect(xy[0]-3,xy[1]-hgt,6,hgt);ctx.fillStyle=P('hi');ctx.fillRect(xy[0]-3,xy[1]-hgt,6,2);
+      ctx.shadowColor=P('ph');ctx.shadowBlur=10;ctx.fillRect(xy[0]-2.5,xy[1]-2.5,5,5);ctx.shadowBlur=0;
+      const bx=[xy[0]+6,xy[1]-hgt-6,xy[0]+150,xy[1]-hgt+26];
+      if(i<8&&B.phase==='hold'&&!boxes.some(b=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1])){boxes.push(bx);ctx.font=`${i<3?17:14}px "VT323","DotGothic16",monospace`;ctx.fillStyle=i<3?P('hi'):P('ink');ctx.globalAlpha=ap*.95;
+        ctx.fillText(`#${i+1} ${x.city}`,xy[0]+8,xy[1]-hgt+4);ctx.fillStyle=P('ph');ctx.font='13px "VT323",monospace';ctx.fillText(`${x.name} · ${fmt(x.v)}+`,xy[0]+8,xy[1]-hgt+18)}});
     ctx.restore();
   }
   return{make,rows,say,mark,draw,recent};
