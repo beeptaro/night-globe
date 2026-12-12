@@ -1385,6 +1385,12 @@ if(FEED==='parks'){
 }else{
   loadTrends();setInterval(loadTrends,5*60e3);
 }
+/* 新しい版が公開されたら、開きっぱなしの画面も自動で読み込み直す（ブリーフィング中は待つ） */
+(()=>{let first=null;
+  async function chk(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();if(!v)return;
+    if(first===null){first=v;return}
+    if(v!==first){const go=()=>{if(B.phase==='idle')location.reload();else setTimeout(go,3000)};go()}}catch(e){}}
+  chk();setInterval(chk,5*60e3);})();
 setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
     const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 if(FEED==='parks')$('credit').hidden=false;

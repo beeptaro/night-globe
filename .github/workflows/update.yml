@@ -66,6 +66,9 @@ jobs:
           curl -fsSL --max-time 20 "$url" -o prev_wx.json || echo '{}' > prev_wx.json
           python scripts/fetch_weather.py --out site/weather.json --previous prev_wx.json
 
+      - name: 版の印（開きっぱなしの画面が新しい版に気づけるように）
+        run: echo "${{ github.sha }}" > site/version.txt
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
