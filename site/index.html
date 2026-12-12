@@ -1577,7 +1577,8 @@ const AC=(()=>{
   function channel(label,full){
     const ms=full?380:150;
     clearTimeout(osdTimer);clearTimeout(barTimer);
-    osd.textContent=label;osd.classList.toggle('mini',!full);osd.classList.add('on');if(full)document.body.classList.add('chan');
+    /* 左上の「PORT 0 * GLOBAL」などのチャンネル表示は出さない（カラーバーと音だけ） */
+    osd.classList.remove('on');if(full)document.body.classList.add('chan');
     if(!reduce){bars.classList.toggle('cut',!full);bars.classList.add('on');barTimer=setTimeout(()=>bars.classList.remove('on','cut'),ms)}
     if(full)SND.fx.chan();else SND.fx.tick&&SND.fx.tick();
     osdTimer=setTimeout(()=>{osd.classList.remove('on');document.body.classList.remove('chan')},full?ms+1500:1100);
