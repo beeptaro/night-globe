@@ -767,6 +767,9 @@ function drawWords(t,dt){
     const tw=ctx.measureText(s.w.t).width;
     items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-4,xy[1]-fs*1.25,xy[0]+tw/2+4,xy[1]-fs*.1]});
   }
+  /* 同じ GLOBAL の話題は、地図上では一番大きい1か所だけに出す */
+  {const best=new Map();for(const it of items){const g=it.s.w.g;if(g&&g.n>=2){const b=best.get(g);if(!b||it.m>b.m||(it.m===b.m&&it.cosA>b.cosA))best.set(g,it)}}
+   for(let i=items.length-1;i>=0;i--){const it=items[i],g=it.s.w.g;if(g&&g.n>=2&&best.get(g)!==it){it.s.al=Math.max(0,it.s.al-dt*2);items.splice(i,1)}}}
   const tgtS=B.phase==='lock'||B.phase==='hold'?B.slot:null;
   items.sort((a,b)=>(b.m+b.n*.6+b.pz+(b.s===tgtS?99:0))-(a.m+a.n*.6+a.pz+(a.s===tgtS?99:0)));
   const placed=[];hits=[];
@@ -843,7 +846,7 @@ function frameBody(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale((FLAT?FS:R)*zoom);
   proj.rotate(FLAT?[rot[0],0]:rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
+  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);GTOPIC.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
 }
 
@@ -1011,6 +1014,7 @@ function parkRows(s,full){
 function dossierRows(s,full){
   if(s.c.quake)return QUAKE.rows(s);
   if(s.c.digest)return DIGEST.rows(s);
+  if(s.c.gtopic)return GTOPIC.rows(s);
   if(s.c.news)return newsRows(s,full);
   if(s.c.park)return parkRows(s,full);
   const w=s.w,c=s.c,m=mag(w),bars=Math.max(1,Math.round(m*10)),pl=B.place||{name:c.name,how:'est'};
@@ -1070,9 +1074,9 @@ function startBrief(s,manual){
   B.to=[lon,Math.max(-60,Math.min(60,-(s.p[1]*.85+dy)))];
   const ang=Math.hypot(lon-B.from[0],B.to[1]-B.from[1]);
   B.dur=reduce?1:Math.min(3600,1300+ang*14);
-  zoomTo=FLAT?1:s.c.digest?.92:s.c.quake?1.1:W<600?1.05:1.24;
+  zoomTo=FLAT?1:s.c.mapOnly?.92:s.c.quake?1.1:W<600?1.05:1.24;
   ds.classList.remove('on');dsLinks.classList.remove('on');
-  document.body.classList.add('brief');document.body.classList.toggle('digest',!!s.c.digest);
+  document.body.classList.add('brief');document.body.classList.toggle('digest',!!s.c.mapOnly);
   if(B.dur>1200)SND.fx.slew();
 }
 /* 検索ワード版のサマリー：プロフィール→ニュース見出し→ニュース抜粋の順。何もなければその旨を出す */
@@ -1092,6 +1096,7 @@ function reasonOf(s){
 function narration(s){
   if(s.c.quake)return QUAKE.say(s);
   if(s.c.digest)return DIGEST.say(s);
+  if(s.c.gtopic)return GTOPIC.say(s);
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
   const wx=WX.get(s.p),wj=wx?`現地は${wx.ja}、${Math.round(wx.t)}℃。`:'';
   if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`:`${w.t}は現在閉園中。${wj}`}
@@ -1101,7 +1106,8 @@ function narration(s){
   const why=reasonOf(s),cut=t=>t.length>70?t.slice(0,69)+'…':t;
   const sm=why?'関連報道：'+cut(why.text):(summaryOf(s).split('\n')[0]?cut(summaryOf(s).split('\n')[0]):'');
   const gl=w.g&&w.g.n>=2?`${w.g.n}か国で同時に上昇中。`:'';
-  return`${c.name}・${pl.name}にて「${subj}」の検索が急増${ago?`。${ago}から上昇が続いている`:''}。${gl}${sm?'　'+sm:''}`;
+  const sj=subj.length>30?subj.slice(0,29)+'…':subj;
+  return`${pl.name}にて「${sj}」が急上昇。${gl}`;
 }
 function tagLines(s){if(s.c.quake)return QUAKE.tag(s);return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
 function tagLines0(s){
@@ -1183,7 +1189,9 @@ function abortBrief(wait){
 function stepBrief(t,dt){
   if(B.phase==='idle'){
     const sp=SPECIAL.take();if(sp){startBrief(sp,false);return}
-    if(briefOn&&!drag&&t>B.next&&t>resumeAt)startBrief(pickTarget(),false);
+    if(briefOn&&!drag&&t>B.next&&t>resumeAt){let pk=pickTarget();for(let i=0;i<6&&pk&&pk.w&&pk.w.g&&pk.w.g.n>=2&&GTOPIC.recent(pk.w.g);i++){recent.push(pk.c.code);if(recent.length>7)recent.shift();pk=pickTarget()}
+      if(pk&&pk.w&&pk.w.g&&pk.w.g.n>=2&&GTOPIC.recent(pk.w.g))pk=null;
+      if(pk)startBrief(pk&&pk.w&&pk.w.g&&pk.w.g.n>=2?GTOPIC.make(pk):pk,false);else B.next=t+5000}
     return;
   }
   const s=B.slot;
@@ -1194,9 +1202,9 @@ function stepBrief(t,dt){
     if(k>=1){B.phase='lock';B.t0=t;AC.readout(s,s.c.rc||s.c.code)}
   }else if(B.phase==='lock'){
     const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
-    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel(s.c.digest?'PORT 1 * HOURLY DIGEST':s.c.quake?'PORT 2 * SATCAM // SEISMIC':'PORT 2 * SATCAM',B.full)}
+    if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel(s.c.digest?'PORT 1 * HOURLY DIGEST':s.c.gtopic?'PORT 1 * GLOBAL SIGNAL':s.c.quake?'PORT 2 * SATCAM // SEISMIC':'PORT 2 * SATCAM',B.full)}
   }else if(B.phase==='switch'){
-    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.digest)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(!s.c.special)SND.scene(WX.get(s.p),(B.place&&B.place.name)||'');if(!s.w.sens)SND.fx.ping()}
+    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.mapOnly)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(s.c.gtopic)GTOPIC.mark(s);if(!s.c.special)SND.scene(WX.get(s.p),(B.place&&B.place.name)||'');if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:s.c.special?16000:Math.min(13000,7500+B.total*25)))endBrief();
@@ -1205,7 +1213,7 @@ function stepBrief(t,dt){
   }
 }
 function drawReticle(t){
-  if(B.phase!=='lock'&&B.phase!=='hold'||!B.slot||SAT.on)return;
+  if(B.phase!=='lock'&&B.phase!=='hold'||!B.slot||SAT.on||B.slot.c.gtopic)return;
   const s=B.slot,xy=proj(s.p);if(!xy)return;
   const k=B.phase==='lock'?ease(Math.min(1,(t-B.t0)/950)):1;
   const r=130-(130-22)*k,arm=Math.min(14,r*.4),x=xy[0],y=xy[1];
@@ -1564,7 +1572,7 @@ const DIGEST=(()=>{
     items=build();if(!items.length)return null;
     const top=items[0].s,d=new Date(),p=n=>String(n).padStart(2,'0');
     const ttl=FEED==='parks'?'待ち時間 上位':FEED==='news'?'注目の報告':'過去1時間の急上昇';
-    return specialSlot('HR',{digest:true,name:'定時報告',rc:'HOURLY'},{t:`${p(d.getHours())}:00 定時報告`,ttl,v:0},top.p.slice(),'定時報告');
+    return specialSlot('HR',{digest:true,mapOnly:true,name:'定時報告',rc:'HOURLY'},{t:`${p(d.getHours())}:00 定時報告`,ttl,v:0},top.p.slice(),'定時報告');
   }
   function rows(s){
     const r=[['REPORT',`${s.w.t}`,'big'],['TOPIC',s.w.ttl]];
@@ -1586,6 +1594,43 @@ const DIGEST=(()=>{
   function check(){const d=new Date();if(d.getMinutes()===0&&d.getHours()!==lastH&&slots.some(x=>x.w)){lastH=d.getHours();const sp=make();if(sp)SPECIAL.push(sp)}}
   function test(){const sp=make();if(sp)SPECIAL.push(sp,true)}
   return{rows,say,mark,draw,check,test};
+})();
+
+/* ---------- GLOBAL ブリーフィング：複数の国で同時に上がっている話題は、都市に寄らず世界地図のまま各国を示す ---------- */
+function recentPush(code){recent.push(code);if(recent.length>7)recent.shift()}
+const GTOPIC=(()=>{
+  let cur=null;const done=new Map();
+  const recent=g=>{const k=g.label.toLowerCase();return Date.now()-(done.get(k)||0)<25*6e4};
+  function make(src){
+    done.set(src.w.g.label.toLowerCase(),Date.now());recentPush(src.c.code);
+    const w=src.w,g=w.g,pts=[];
+    for(const code of g.codes){const c=C.find(x=>x.code===code);if(c&&c.a&&c.a[0])pts.push({p:c.a[0],name:c.name})}
+    const ctr=pts.length?d3.geoCentroid({type:'MultiPoint',coordinates:pts.map(x=>x.p)}):src.p;
+    const n0=w.n&&w.n[0];
+    const links=[[`https://www.google.com/search?q=${encodeURIComponent(w.t)}`,'Googleで検索']];
+    if(n0&&okUrl(n0.u))links.push([n0.u,`関連報道を開く（${n0.src||'news'}）`]);
+    cur={pts,src};
+    return specialSlot('GL',{gtopic:true,mapOnly:true,name:'GLOBAL',rc:'GLOBAL'},{t:w.t,v:w.v,g,src:w,links},ctr,'GLOBAL');
+  }
+  function rows(s){
+    const w=s.w.src,g=s.w.g,n0=w.n&&w.n[0];
+    const r=[['SUBJECT',s.w.t,'big'],['GLOBAL',`${g.n}か国で同時に急上昇`,'glob'],['COUNTRIES',g.names.join('・')]];
+    if(n0&&n0.t)r.push(['WHY',`${n0.t}${n0.src?`／${n0.src}`:''}`]);
+    if(w.p&&w.p.x)r.push(['SUMMARY',firstSentence(w.p.x,90),'prof']);
+    return r;
+  }
+  function say(s){const t=s.w.t.length>28?s.w.t.slice(0,27)+'…':s.w.t;return`「${t}」が${s.w.g.n}か国で同時に急上昇。`}
+  function mark(s){for(const x of slots)if(x.w&&x.w.g===s.w.g)x.pulse=1}
+  function draw(t){
+    const s=B.slot;if(!s||!s.c.gtopic||!cur||(B.phase!=='hold'&&B.phase!=='lock'))return;const c=center();
+    ctx.save();ctx.font='15px "VT323",monospace';ctx.textBaseline='middle';
+    cur.pts.forEach((x,i)=>{if(vd(x.p,c)>1.5)return;const xy=proj(x.p);if(!xy)return;const ph=((t/1400)+i*.13)%1;
+      ctx.globalAlpha=.9*(1-ph);ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(xy[0],xy[1],4+ph*22,0,7);ctx.stroke();
+      ctx.globalAlpha=.95;ctx.fillStyle=P('hi');ctx.fillRect(xy[0]-2,xy[1]-2,4,4);
+      if(B.phase==='hold'){ctx.globalAlpha=.75;ctx.fillStyle=P('ink');ctx.fillText(x.name,xy[0]+8,xy[1]-9)}});
+    ctx.restore();
+  }
+  return{make,rows,say,mark,draw,recent};
 })();
 
 const SAT=(()=>{
