@@ -193,6 +193,7 @@ body.brief .head{opacity:.35}
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
 <div class="opt"><span>VIEW</span><button id="cfgView" aria-pressed="false">MAP</button><small style="color:var(--dim);font-size:12px">RANK＝上位10ワードを順に取り上げ、その国を光らせる（検索ワード版）</small></div>
+<div class="opt"><span>RANK LABEL</span><button id="cfgRankL" aria-pressed="false">ON MAP</button><small style="color:var(--dim);font-size:12px">LIST＝国名は地図に出さず、ランキングの下に一覧で</small></div>
 <div class="opt"><span>MAP</span><button id="cfgMap" aria-pressed="false">GLOBE</button><small style="color:var(--dim);font-size:12px">FLAT＝世界全体を1枚の平面地図で（イコールアース図法）</small></div>
 <div class="opt"><span>GLOBE</span><button id="cfgGlobe" aria-pressed="false">LINE</button><small style="color:var(--dim);font-size:12px">TYPE＝陸地を各国の急上昇ワードで描く</small></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
@@ -270,7 +271,7 @@ body.satv #recon,body.digest #recon{display:none}
 </style>
 <div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><figure id="photo" class="ph"><figcaption class="hd"><span></span><b>RECON IMG</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><figure id="photo2" class="ph"><figcaption class="hd"><span></span><b>IMG 02</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
 <div id="crt"></div>
-<aside id="rank" aria-label="急上昇ランキング"><h2>TOP SIGNALS <small>// 90 SECTORS</small></h2><ol id="rankList"></ol></aside>
+<aside id="rank" aria-label="急上昇ランキング"><h2>TOP SIGNALS <small>// 90 SECTORS</small></h2><ol id="rankList"></ol><div id="rankSrc"><h3>SIGNAL SOURCES <small id="rankSrcT"></small></h3><ol id="rankSrcList"></ol></div></aside>
 <style>
 #rank{position:fixed;z-index:3;left:max(24px,env(safe-area-inset-left));top:max(22px,env(safe-area-inset-top));width:min(360px,34vw);padding:10px 12px 8px;background:rgba(var(--bgr),.82);border:1px solid var(--line);box-shadow:inset 0 0 18px rgba(var(--phr),.05);opacity:0;pointer-events:none;transition:opacity .5s;translate:var(--sx,0px) var(--sy,0px)}
 :root.rankv #rank{opacity:1;pointer-events:auto}
@@ -284,6 +285,13 @@ body.brief #rank{opacity:0!important;pointer-events:none}
 #rank li .c{font-size:14px;color:var(--dim);white-space:nowrap}
 #rank li.on{background:rgba(var(--phr),.14);border-left-color:var(--ph);color:var(--hi)}
 #rank li.on .n,#rank li.on .c{color:var(--ph)}
+#rankSrc{display:none;margin-top:8px;padding-top:7px;border-top:1px dashed var(--line)}
+:root.ranklist #rankSrc{display:block}
+#rankSrc h3{margin:0 0 4px;font:400 15px/1 "VT323",monospace;letter-spacing:.1em;color:var(--ph)}
+#rankSrc h3 small{color:var(--dim);letter-spacing:.04em;font-size:13px}
+#rankSrc ol{list-style:none;margin:0;padding:0;columns:2;column-gap:12px}
+#rankSrc li{display:flex;justify-content:space-between;gap:6px;padding:1px 4px;font:14px/1.3 "VT323",monospace;color:var(--ink);break-inside:avoid;cursor:default;border:0}
+#rankSrc li b{font-weight:400;color:var(--dim)}
 @media(max-width:600px){#rank{left:12px;right:12px;width:auto;top:12px}#rank li:nth-child(n+6){display:none}}
 </style>
 <div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
@@ -667,6 +675,7 @@ const CFG=(()=>{
   let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
     const vb=()=>{const b=$('cfgView');b.textContent=RANK.on?'RANK':'MAP';b.setAttribute('aria-pressed',RANK.on);b.disabled=FEED!=='trends'};$('cfgView').onclick=()=>{RANK.set(!RANK.on);vb()};vb();
+    const rl=()=>{const b=$('cfgRankL');b.textContent=RANK.list?'LIST':'ON MAP';b.setAttribute('aria-pressed',RANK.list)};$('cfgRankL').onclick=()=>{RANK.setList(!RANK.list);rl()};rl();
     const mb=()=>{const b=$('cfgMap');b.textContent=FLAT?'FLAT':'GLOBE';b.setAttribute('aria-pressed',FLAT)};$('cfgMap').onclick=()=>{setMap(!FLAT);mb()};mb();
     const gb=()=>{const b=$('cfgGlobe');b.textContent=TYPE.on?'TYPE':'LINE';b.setAttribute('aria-pressed',TYPE.on)};$('cfgGlobe').onclick=()=>{TYPE.on=!TYPE.on;gb()};gb();
     if(/[?&]globe=type\b/.test(location.search))TYPE.on=true,gb();
@@ -1285,7 +1294,7 @@ const RANK=(()=>{
       const k=w.g&&w.g.n>=2?w.g:w;let e=by.get(k);
       if(!e){e={t:w.t,v:0,pts:[],names:[],best:0,w};by.set(k,e)}
       e.v+=w.v;if(w.v>e.best){e.best=w.v;e.t=w.t;e.w=w}
-      if(!e.names.includes(c.name)){e.names.push(c.name);const pl=resolvePlace(c,w);e.pts.push({p:pl.p,name:c.name,v:w.v})}
+      if(!e.names.includes(c.name)){e.names.push(c.name);const pl=resolvePlace(c,w);e.pts.push({p:pl.p,name:c.name,en:(regionEn(c.code)||c.code).toUpperCase(),v:w.v})}
     }
     list=[...by.values()].sort((a,b)=>b.v-a.v).slice(0,10);
     if(idx>=list.length)idx=0;render();
@@ -1294,6 +1303,8 @@ const RANK=(()=>{
     const ol=$('rankList');if(!ol)return;
     ol.innerHTML=list.map((e,i)=>`<li data-i="${i}" class="${i===idx?'on':''}"><span class="n">#${String(i+1).padStart(2,'0')}</span><span class="w">${esc(e.t)}</span><span class="c">${e.names.length>1?'×'+e.names.length+' · ':''}${fmt(e.v)}</span></li>`).join('');
     ol.querySelectorAll('li').forEach(li=>li.onclick=()=>{idx=+li.dataset.i;at=performance.now();render();SND.fx.tick&&SND.fx.tick()});
+    const e=list[idx];if(e){const ps=e.pts.slice().sort((a,b)=>b.v-a.v);$('rankSrcT').textContent=`// ${e.t.length>22?e.t.slice(0,21)+'…':e.t}`;
+      $('rankSrcList').innerHTML=ps.slice(0,16).map((x,i)=>`<li><span>${String(i+1).padStart(2,'0')} ${esc(x.en)}</span><b>${fmt(x.v)}</b></li>`).join('')+(ps.length>16?`<li><span>+${ps.length-16} MORE</span></li>`:'')}
   }
   function step(t){
     if(!on||FEED!=='trends'||!list.length)return;
@@ -1306,22 +1317,27 @@ const RANK=(()=>{
     const c=center();
     list.forEach((e,i)=>{if(i===idx)return;for(const x of e.pts){if(vd(x.p,c)>1.45)continue;const xy=proj(x.p);if(!xy)continue;ctx.globalAlpha=.35;ctx.fillStyle=P('ph');ctx.fillRect(xy[0]-1.5,xy[1]-1.5,3,3)}});
     const e=list[idx],k=(t-at)/1000,mx=Math.max(...e.pts.map(x=>x.v));
-    ctx.font='15px "VT323","DotGothic16",monospace';ctx.textBaseline='middle';
-    let lead=null;
-    e.pts.forEach((x,i)=>{if(vd(x.p,c)>1.45)return;const xy=proj(x.p);if(!xy)return;
-      const sz=.5+.5*Math.sqrt(x.v/mx),ph=((t/1300)+i*.17)%1,ap=Math.min(1,Math.max(0,(k-i*.05)*3));
+    ctx.font='15px "VT323",monospace';ctx.textBaseline='middle';
+    const ps=e.pts.slice().sort((a,b)=>b.v-a.v),top=ps.slice(0,10);
+    const li=document.querySelector('#rankList li.on'),r=li&&li.getBoundingClientRect(),x0=r?r.right:0,y0=r?r.top+r.height/2:0;
+    const boxes=[];
+    ps.forEach((x,i)=>{if(vd(x.p,c)>1.45)return;const xy=proj(x.p);if(!xy)return;
+      const sz=.5+.5*Math.sqrt(x.v/mx),ph=((t/1300)+i*.17)%1,ap=Math.min(1,Math.max(0,(k-i*.06)*3));
+      /* 点線：パネルの行から上位10か国へ */
+      if(r&&i<10){ctx.globalAlpha=ap*(i===0?.6:.32);ctx.strokeStyle=P('ph');ctx.lineWidth=1;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+14,y0);ctx.lineTo(xy[0],xy[1]);ctx.stroke();ctx.setLineDash([])}
       ctx.globalAlpha=ap*(1-ph)*.9;ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(xy[0],xy[1],5+ph*26*sz,0,7);ctx.stroke();
       ctx.globalAlpha=ap;ctx.fillStyle=P('hi');ctx.shadowColor=P('ph');ctx.shadowBlur=10;ctx.fillRect(xy[0]-2.5,xy[1]-2.5,5,5);ctx.shadowBlur=0;
-      if(e.pts.length<=12||x.v===mx){ctx.globalAlpha=ap*.8;ctx.fillStyle=P('ink');ctx.fillText(x.name,xy[0]+8,xy[1]-10)}
-      if(x.v===mx)lead=xy});
-    /* パネルの行から一番強い地点へ引き出し線 */
-    const li=document.querySelector('#rankList li.on');
-    if(lead&&li){const r=li.getBoundingClientRect(),x0=r.right,y0=r.top+r.height/2;ctx.globalAlpha=.55;ctx.strokeStyle=P('ph');ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+18,y0);ctx.lineTo(lead[0],lead[1]);ctx.stroke();ctx.setLineDash([])}
+      /* 地図上の国名（英語）。LIST 表示のときは右の一覧に任せて出さない */
+      if(!listMode&&i<10){const tw=ctx.measureText(x.en).width,bx=[xy[0]+7,xy[1]-18,xy[0]+11+tw,xy[1]-3];
+        if(!boxes.some(b=>bx[0]<b[2]&&bx[2]>b[0]&&bx[1]<b[3]&&bx[3]>b[1])){boxes.push(bx);ctx.globalAlpha=ap*.85;ctx.fillStyle=i===0?P('hi'):P('ink');ctx.fillText(x.en,xy[0]+8,xy[1]-10)}}});
     ctx.restore();
   }
+  let listMode=false;try{listMode=localStorage.getItem('ng_rankl')==='list'}catch(e){}
+  function setList(v){listMode=!!v;try{localStorage.setItem('ng_rankl',listMode?'list':'map')}catch(e){}document.documentElement.classList.toggle('ranklist',listMode)}
+  setList(listMode);
   function set(v){on=!!v;try{localStorage.setItem('ng_view',on?'rank':'map')}catch(e){}document.documentElement.classList.toggle('rankv',on&&FEED==='trends');at=performance.now()}
   set(on);
-  return{build,step,draw,set,get on(){return on}};
+  return{build,step,draw,set,setList,get on(){return on},get list(){return listMode}};
 })();
 /* ---------- 複数の国で同時に上がっている話題をまとめる ---------- */
 const GLOBAL=(()=>{
