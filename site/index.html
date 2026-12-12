@@ -190,6 +190,7 @@ body.brief .head{opacity:.35}
 <button id="bClose">[ CLOSE ]</button>
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
+<div class="opt"><span>VIEW</span><button id="cfgView" aria-pressed="false">MAP</button><small style="color:var(--dim);font-size:12px">RANK＝上位10ワードを順に取り上げ、その国を光らせる（検索ワード版）</small></div>
 <div class="opt"><span>MAP</span><button id="cfgMap" aria-pressed="false">GLOBE</button><small style="color:var(--dim);font-size:12px">FLAT＝世界全体を1枚の平面地図で（イコールアース図法）</small></div>
 <div class="opt"><span>GLOBE</span><button id="cfgGlobe" aria-pressed="false">LINE</button><small style="color:var(--dim);font-size:12px">TYPE＝陸地を各国の急上昇ワードで描く</small></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
@@ -267,6 +268,22 @@ body.satv #recon,body.digest #recon{display:none}
 </style>
 <div id="sat"><div id="satTiles"></div><canvas id="satCv"></canvas><div id="tag"><b></b></div><figure id="photo" class="ph"><figcaption class="hd"><span></span><b>RECON IMG</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><figure id="photo2" class="ph"><figcaption class="hd"><span></span><b>IMG 02</b></figcaption><div class="im"><img alt="" referrerpolicy="no-referrer"><i></i></div><small class="cr"></small></figure><div id="satCredit"><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless - https://s2maps.eu</a> by <a href="https://eox.at" target="_blank" rel="noopener">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</div></div>
 <div id="crt"></div>
+<aside id="rank" aria-label="急上昇ランキング"><h2>TOP SIGNALS <small>// 90 SECTORS</small></h2><ol id="rankList"></ol></aside>
+<style>
+#rank{position:fixed;z-index:3;left:max(24px,env(safe-area-inset-left));top:max(22px,env(safe-area-inset-top));width:min(360px,34vw);padding:10px 12px 8px;background:rgba(var(--bgr),.82);border:1px solid var(--line);box-shadow:inset 0 0 18px rgba(var(--phr),.05);opacity:0;pointer-events:none;transition:opacity .5s;translate:var(--sx,0px) var(--sy,0px)}
+:root.rankv #rank{opacity:1;pointer-events:auto}
+body.brief #rank{opacity:0!important;pointer-events:none}
+#rank h2{margin:0 0 6px;font:400 18px/1 "VT323",monospace;letter-spacing:.12em;color:var(--ph)}
+#rank h2 small{font-size:14px;color:var(--dim);letter-spacing:.06em}
+#rank ol{list-style:none;margin:0;padding:0}
+#rank li{display:grid;grid-template-columns:2.1em minmax(0,1fr) auto;align-items:baseline;gap:6px;padding:3px 6px;font:16px/1.25 "VT323","DotGothic16",monospace;color:var(--ink);border-left:2px solid transparent;cursor:pointer}
+#rank li .n{color:var(--dim)}
+#rank li .w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:"DotGothic16","VT323",monospace;font-size:14px}
+#rank li .c{font-size:14px;color:var(--dim);white-space:nowrap}
+#rank li.on{background:rgba(var(--phr),.14);border-left-color:var(--ph);color:var(--hi)}
+#rank li.on .n,#rank li.on .c{color:var(--ph)}
+@media(max-width:600px){#rank{left:12px;right:12px;width:auto;top:12px}#rank li:nth-child(n+6){display:none}}
+</style>
 <div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
 <div id="sub" role="status"></div>
@@ -647,6 +664,7 @@ const CFG=(()=>{
   /* 画面焼け対策：3分ごとに固定表示を小さな円周上でずらす */
   let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
+    const vb=()=>{const b=$('cfgView');b.textContent=RANK.on?'RANK':'MAP';b.setAttribute('aria-pressed',RANK.on);b.disabled=FEED!=='trends'};$('cfgView').onclick=()=>{RANK.set(!RANK.on);vb()};vb();
     const mb=()=>{const b=$('cfgMap');b.textContent=FLAT?'FLAT':'GLOBE';b.setAttribute('aria-pressed',FLAT)};$('cfgMap').onclick=()=>{setMap(!FLAT);mb()};mb();
     const gb=()=>{const b=$('cfgGlobe');b.textContent=TYPE.on?'TYPE':'LINE';b.setAttribute('aria-pressed',TYPE.on)};$('cfgGlobe').onclick=()=>{TYPE.on=!TYPE.on;gb()};gb();
     if(/[?&]globe=type\b/.test(location.search))TYPE.on=true,gb();
@@ -847,7 +865,7 @@ function frameBody(t){
   zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale((FLAT?FS:R)*zoom);
   proj.rotate(FLAT?[rot[0],0]:rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);GTOPIC.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
+  drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);RANK.step(t);RANK.draw(t);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);GTOPIC.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
 }
 
@@ -1245,6 +1263,56 @@ $('bClose').onclick=closeInfo;
 
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const kv=v=>v>=10000?(v/10000)+'万':v>=1000?(v/1000)+'千':v;
+/* ---------- ランキング表示：上位の検索ワードを順に取り上げ、その国・都市を地図上で光らせる ---------- */
+const RANK=(()=>{
+  let on=false;try{on=localStorage.getItem('ng_view')==='rank'}catch(e){}
+  if(/[?&]view=rank\b/.test(location.search))on=true;
+  let list=[],idx=0,at=0;
+  const fmt=v=>v>=1e6?Math.round(v/1e5)/10+'M':v>=1e3?Math.round(v/100)/10+'K':String(v);
+  function build(){
+    const by=new Map();
+    for(const c of C)for(const w of c.w||[]){
+      const k=w.g&&w.g.n>=2?w.g:w;let e=by.get(k);
+      if(!e){e={t:w.t,v:0,pts:[],names:[],best:0,w};by.set(k,e)}
+      e.v+=w.v;if(w.v>e.best){e.best=w.v;e.t=w.t;e.w=w}
+      if(!e.names.includes(c.name)){e.names.push(c.name);const pl=resolvePlace(c,w);e.pts.push({p:pl.p,name:c.name,v:w.v})}
+    }
+    list=[...by.values()].sort((a,b)=>b.v-a.v).slice(0,10);
+    if(idx>=list.length)idx=0;render();
+  }
+  function render(){
+    const ol=$('rankList');if(!ol)return;
+    ol.innerHTML=list.map((e,i)=>`<li data-i="${i}" class="${i===idx?'on':''}"><span class="n">#${String(i+1).padStart(2,'0')}</span><span class="w">${esc(e.t)}</span><span class="c">${e.names.length>1?'×'+e.names.length+' · ':''}${fmt(e.v)}</span></li>`).join('');
+    ol.querySelectorAll('li').forEach(li=>li.onclick=()=>{idx=+li.dataset.i;at=performance.now();render();SND.fx.tick&&SND.fx.tick()});
+  }
+  function step(t){
+    if(!on||FEED!=='trends'||!list.length)return;
+    if(t-at>6000){at=t;idx=(idx+1)%list.length;render();if(B.phase==='idle')SND.fx.tick&&SND.fx.tick()}
+  }
+  function draw(t){
+    if(!on||FEED!=='trends'||!list.length||B.phase!=='idle')return;
+    /* 地図とワードを暗くして、取り上げている話題の場所だけを光らせる */
+    ctx.save();ctx.fillStyle=P('bg',.55);ctx.fillRect(0,0,W,H);
+    const c=center();
+    list.forEach((e,i)=>{if(i===idx)return;for(const x of e.pts){if(vd(x.p,c)>1.45)continue;const xy=proj(x.p);if(!xy)continue;ctx.globalAlpha=.35;ctx.fillStyle=P('ph');ctx.fillRect(xy[0]-1.5,xy[1]-1.5,3,3)}});
+    const e=list[idx],k=(t-at)/1000,mx=Math.max(...e.pts.map(x=>x.v));
+    ctx.font='15px "VT323","DotGothic16",monospace';ctx.textBaseline='middle';
+    let lead=null;
+    e.pts.forEach((x,i)=>{if(vd(x.p,c)>1.45)return;const xy=proj(x.p);if(!xy)return;
+      const sz=.5+.5*Math.sqrt(x.v/mx),ph=((t/1300)+i*.17)%1,ap=Math.min(1,Math.max(0,(k-i*.05)*3));
+      ctx.globalAlpha=ap*(1-ph)*.9;ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(xy[0],xy[1],5+ph*26*sz,0,7);ctx.stroke();
+      ctx.globalAlpha=ap;ctx.fillStyle=P('hi');ctx.shadowColor=P('ph');ctx.shadowBlur=10;ctx.fillRect(xy[0]-2.5,xy[1]-2.5,5,5);ctx.shadowBlur=0;
+      if(e.pts.length<=12||x.v===mx){ctx.globalAlpha=ap*.8;ctx.fillStyle=P('ink');ctx.fillText(x.name,xy[0]+8,xy[1]-10)}
+      if(x.v===mx)lead=xy});
+    /* パネルの行から一番強い地点へ引き出し線 */
+    const li=document.querySelector('#rankList li.on');
+    if(lead&&li){const r=li.getBoundingClientRect(),x0=r.right,y0=r.top+r.height/2;ctx.globalAlpha=.55;ctx.strokeStyle=P('ph');ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+18,y0);ctx.lineTo(lead[0],lead[1]);ctx.stroke();ctx.setLineDash([])}
+    ctx.restore();
+  }
+  function set(v){on=!!v;try{localStorage.setItem('ng_view',on?'rank':'map')}catch(e){}document.documentElement.classList.toggle('rankv',on&&FEED==='trends');at=performance.now()}
+  set(on);
+  return{build,step,draw,set,get on(){return on}};
+})();
 /* ---------- 複数の国で同時に上がっている話題をまとめる ---------- */
 const GLOBAL=(()=>{
   const norm=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
@@ -1306,7 +1374,7 @@ async function loadTrends(){
       c.next=0;
       for(const s of slots)if(s.c===c){if(!s.w)s.w=nextWord(c);else s.swap=Math.min(s.swap,performance.now()+rnd()*8e3)}
     }
-    GLOBAL.build();TYPE.rebuild();
+    GLOBAL.build();TYPE.rebuild();RANK.build();
     if(live&&t!==updated)SND.fx.chirp();
     updated=t;live=true;renderList();
   }catch(e){}
