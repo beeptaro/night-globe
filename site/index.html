@@ -107,7 +107,7 @@ body.calm .seg{opacity:.85}
 <button id="bBrief" aria-pressed="true" title="自動ブリーフィングの入/切">BRIEFING</button>
 <button id="bPause" aria-pressed="false" title="一時停止">PAUSE</button>
 <button id="bInfo" aria-pressed="false" title="受信中のワード一覧と説明">INDEX</button>
-<button id="bFeed" title="表示する情報の切り替え（検索ワード／国際ニュース／テーマパーク）">FEED: SEARCH</button>
+
 <button id="bFull" title="全画面表示">FULLSCREEN</button>
 </div>
 </footer>
@@ -1595,7 +1595,6 @@ if(FEED==='parks'){
   $('sysl').textContent='> park_ops --live --parks 19';
   $('ttl').textContent='THEME PARK BRIEFING';document.title='SIGNAL ROOM // THEME PARK BRIEFING';
   $('desc').textContent='世界のディズニーとユニバーサル19パークを監視中。開園中のパークを順に巡回し、最新ニュースを報告します。閉園中のパークは暗く表示しています。';
-  $('bFeed').textContent='FEED: PARKS';
   $('credit').hidden=false;
   document.querySelector('#info h2').textContent='監視中のパーク';
   document.querySelector('#info .note').textContent='開園状況と待ち時間：Queue-Times.com のデータです（約10分ごとに更新）。稼働中のアトラクションの割合・現地時刻・データの新しさから「運営中」を判定し、待ち時間は運営中のパークだけ、長い順に表示しています。ニュース：Googleニュースの検索結果から、各リゾートに関する見出しを集めています（日本語の記事を優先、約30分ごとに更新）。パークの説明はWikipediaの要約です。';
@@ -1605,7 +1604,6 @@ if(FEED==='parks'){
   $('sysl').textContent='> news_room --live --source gdelt';
   $('ttl').textContent='WORLD NEWS BRIEFING';document.title='SIGNAL ROOM // WORLD NEWS BRIEFING';
   $('desc').textContent='世界の報道から、いま多く伝えられている出来事を場所ごとに受信中。どこで起きているのかを順に示します。';
-  $('bFeed').textContent='FEED: NEWS';
   document.querySelector('#info h2').textContent='受信中のニュース';
   document.querySelector('#info .note').textContent='GDELT Project が世界中の報道から抽出したデータを約10分ごとに取り込み、場所ごとにまとめています。見出しは各媒体の原文（主に英語）です。紛争・災害・事件の話題は照準を出さず、静かな表示にしています。場所の説明はWikipediaの要約です。';
   loadNews();setInterval(loadNews,5*60e3);
@@ -1639,7 +1637,6 @@ function renderTabs(){
 }
 document.querySelectorAll('#tabs .feedt button').forEach(b=>b.onclick=()=>{const f=b.dataset.feed;if((f==='trends')===(FEED==='trends'))return;goFeed(f,f==='news'?GENRE:null)});
 renderTabs();
-$('bFeed').onclick=()=>{const q=new URLSearchParams(location.search);const nx={trends:'news',news:'',parks:''}[FEED];if(nx)q.set('feed',nx);else q.delete('feed');const qs=q.toString();location.search=qs?'?'+qs:'';};
 
 async function loadLand(){
   try{
