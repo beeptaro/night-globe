@@ -192,6 +192,7 @@ body.brief .head{opacity:.35}
 <button id="bClose">[ CLOSE ]</button>
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
+<div class="opt"><span>LANG</span><button id="cfgLang" aria-pressed="false">JA</button><small style="color:var(--dim);font-size:12px">EN＝地名・解説・字幕を英語で（検索ワードとニュース見出しは原文のまま）</small></div>
 <div class="opt"><span>VIEW</span><button id="cfgView" aria-pressed="false">MAP</button><small style="color:var(--dim);font-size:12px">RANK＝上位10ワードを順に取り上げ、その国を光らせる（検索ワード版）</small></div>
 <div class="opt"><span>RANK LABEL</span><button id="cfgRankL" aria-pressed="false">ON MAP</button><small style="color:var(--dim);font-size:12px">LIST＝国名は地図に出さず、ランキングの下に一覧で</small></div>
 <div class="opt"><span>MAP</span><button id="cfgMap" aria-pressed="false">GLOBE</button><small style="color:var(--dim);font-size:12px">FLAT＝世界全体を1枚の平面地図で（イコールアース図法）</small></div>
@@ -497,13 +498,20 @@ SV:[[-89.19,13.69,'サンサルバドル','san salvador'],[-89.56,13.99,'サン�
 };
 const nrm=t=>String(t||'').normalize('NFKC').toLowerCase();
 const LATIN=/^[a-z0-9à-öø-ÿāăąćčďđēėęěğīıįłńňōőœřśşšţťūůűųźżžǎ.' -]+$/;
-for(const k in GAZ)GAZ[k]=GAZ[k].map(([lon,lat,name,al])=>({p:[lon,lat],name,al:al.split('|').map(a=>{a=nrm(a);return LATIN.test(a)?new RegExp('(^|[^\\p{L}\\p{N}])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}\\p{N}])','u'):a})}));
+for(const k in GAZ)GAZ[k]=GAZ[k].map(([lon,lat,name,al])=>({p:[lon,lat],name,raw:al,al:al.split('|').map(a=>{a=nrm(a);return LATIN.test(a)?new RegExp('(^|[^\\p{L}\\p{N}])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^\\p{L}\\p{N}])','u'):a})}));
+/* 都市の英語名：地名辞書の別名のうち最初のローマ字表記 */
+const CITY_EN={'ワシントンD.C.':'Washington, D.C.','ミュンヘン':'Munich','ケルン':'Cologne','デュッセルドルフ':'Düsseldorf','ノイシュタット':'Neustadt','ニース':'Nice','ローマ':'Rome','ミラノ':'Milan','ナポリ':'Naples','トリノ':'Turin','フィレンツェ':'Florence','ヴェネツィア':'Venice','ジェノヴァ':'Genoa','セビリア':'Seville','マラガ':'Málaga','パルマ':'Palma','ハーグ':'The Hague','ヨーテボリ':'Gothenburg','マルメ':'Malmö','ワルシャワ':'Warsaw','クラクフ':'Kraków','ヴロツワフ':'Wrocław','ウッチ':'Łódź','ブラジリア':'Brasília','サンパウロ':'São Paulo','ジュンジアイ':'Jundiaí','コルドバ':'Córdoba','メキシコシティ':'Mexico City','カンクン':'Cancún','メリダ':'Mérida','クエルナバカ':'Cuernavaca','ボゴタ':'Bogotá','メデジン':'Medellín','バルパライソ':'Valparaíso','コンセプシオン':'Concepción','モントリオール':'Montréal','ハノイ':'Hanoi','ホーチミン':'Ho Chi Minh City','ダナン':'Da Nang','フエ':'Huế','シャルム・エル・シェイク':'Sharm El Sheikh','チューリッヒ':'Zürich','トロムソ':'Tromsø','クルジュ＝ナポカ':'Cluj-Napoca','ダルエスサラーム':'Dar es Salaam','バレンシア':'Valencia','サンタクルス':'Santa Cruz','サンホセ':'San José','ダビッド':'David','アンティグア':'Antigua','サンティアゴ':'Santiago','サンタアナ':'Santa Ana','サンミゲル':'San Miguel','プンタ・デル・エステ':'Punta del Este','シウダー・デル・エステ':'Ciudad del Este','ラパス':'La Paz','マルデルプラタ':'Mar del Plata','リオデジャネイロ':'Rio de Janeiro','アスンシオン':'Asunción','エンカルナシオン':'Encarnación','ヤウンデ':'Yaoundé','ティエス':'Thiès','リモン':'Limón','コロン':'Colón','マヤグエス':'Mayagüez','キーウ':'Kyiv'};
+function cityEn(city){if(city.en)return city.en;if(CITY_EN[city.name])return city.en=CITY_EN[city.name];const a=String(city.raw||'').split('|').find(x=>/^[a-z][a-z .'-]+$/.test(x));city.en=a?a.replace(/\b[a-z]/g,m=>m.toUpperCase()):city.name;return city.en}
+/* 表示用の名前 */
+const pn=pl=>pl?J(pl.name,pl.en||pl.name):'';
+const cN=c=>c?(LANG==='en'?(regionEn(c.code&&c.code.length===2?c.code:c.cc)||c.name):c.name):'';
+const gNames=g=>g.codes.map(code=>{const c=C.find(x=>x.code===code);return c?cN(c):code});
 function resolvePlace(c,w){
   if(c.news||c.park)return{p:c.a[0],name:w.t,how:'geo'};
   const list=GAZ[c.code];if(!list)return{p:c.a[0],name:c.name,how:'est'};
   const hay=nrm(w.t+' '+(w.p?w.p.t:''));
-  for(const city of list)for(const a of city.al)if(typeof a==='string'?hay.includes(a):a.test(hay))return{p:city.p,name:city.name,how:'match'};
-  return{p:list[0].p,name:list[0].name,how:'est'};
+  for(const city of list)for(const a of city.al)if(typeof a==='string'?hay.includes(a):a.test(hay))return{p:city.p,name:city.name,en:cityEn(city),how:'match'};
+  return{p:list[0].p,name:list[0].name,en:cityEn(list[0]),how:'est'};
 }
 
 const $=id=>document.getElementById(id);
@@ -674,6 +682,10 @@ const CFG=(()=>{
   /* 画面焼け対策：3分ごとに固定表示を小さな円周上でずらす */
   let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
+    const lb=()=>{const b=$('cfgLang');b.textContent=LANG==='en'?'EN':'JA';b.setAttribute('aria-pressed',LANG==='en');document.documentElement.lang=LANG};
+    $('cfgLang').onclick=()=>{LANG=LANG==='en'?'ja':'en';try{localStorage.setItem('ng_lang',LANG)}catch(e){}lb();
+      try{if(B.slot&&B.phase!=='idle'){const s=B.slot;B.rows=dossierRows(s,B.manual);rerenderDossier()}}catch(e){}
+      try{renderList()}catch(e){}};lb();
     const vb=()=>{const b=$('cfgView');b.textContent=RANK.on?'RANK':'MAP';b.setAttribute('aria-pressed',RANK.on);b.disabled=FEED!=='trends'};$('cfgView').onclick=()=>{RANK.set(!RANK.on);vb()};vb();
     const rl=()=>{const b=$('cfgRankL');b.textContent=RANK.list?'LIST':'ON MAP';b.setAttribute('aria-pressed',RANK.list)};$('cfgRankL').onclick=()=>{RANK.setList(!RANK.list);rl()};rl();
     const mb=()=>{const b=$('cfgMap');b.textContent=FLAT?'FLAT':'GLOBE';b.setAttribute('aria-pressed',FLAT)};$('cfgMap').onclick=()=>{setMap(!FLAT);mb()};mb();
@@ -926,8 +938,8 @@ function showTip(s,x,y){
   if(!s){tip.classList.remove('on');return}
   tip.querySelector('strong').textContent=s.w.t;
   let lt='';try{lt=new Intl.DateTimeFormat('ja-JP',{timeZone:s.c.tz,hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date())}catch(e){}
-  let ago='';if(s.w.s){const m=Math.round((Date.now()-Date.parse(s.w.s))/6e4);ago=m<60?`・${Math.max(1,m)}分前から急上昇`:`・${Math.round(m/60)}時間前から急上昇`}
-  tip.querySelector('span').textContent=`${s.c.name}・現地 ${lt}・検索 ${s.w.v.toLocaleString()}件以上${ago}`;
+  let ago='';if(s.w.s){const m=Math.round((Date.now()-Date.parse(s.w.s))/6e4);ago=J(m<60?`・${Math.max(1,m)}分前から急上昇`:`・${Math.round(m/60)}時間前から急上昇`,m<60?` · rising ${Math.max(1,m)} min`:` · rising ${Math.round(m/60)}h`)}
+  tip.querySelector('span').textContent=J(`${cN(s.c)}・現地 ${lt}・検索 ${s.w.v.toLocaleString()}件以上${ago}`,`${cN(s.c)} · local ${lt} · ${s.w.v.toLocaleString()}+ searches${ago}`);
   tip.querySelector('em').textContent=s.w.n&&s.w.n.length?s.w.n[0].t:'';
   const w=tip.offsetWidth,h=tip.offsetHeight;
   tip.style.left=Math.min(W-w-12,Math.max(12,x+14))+'px';tip.style.top=Math.min(H-h-12,Math.max(12,y+14))+'px';
@@ -950,30 +962,34 @@ cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 cv.addEventListener('pointerleave',()=>{if(!drag)showTip(null)});
 
 /* ---------- 翻訳：Chrome内蔵の翻訳（端末内で処理）。使えない環境では原文のまま ---------- */
+/* 表記言語（CONFIG の LANG）：JA ＝日本語、EN ＝英語 */
+let LANG='ja';try{LANG=localStorage.getItem('ng_lang')==='en'?'en':'ja'}catch(e){}
+{const q=(location.search.match(/[?&]lang=(ja|en)\b/)||[])[1];if(q)LANG=q}
+const J=(ja,en)=>LANG==='en'?en:ja;
 const TR=(()=>{
-  const target=((navigator.language||'ja').split('-')[0]||'ja').toLowerCase();
+  const target0=()=>LANG==='en'?'en':'ja';
   const ok=typeof self.Translator==='function'||('Translator' in self);
   const cache=new Map(),tors=new Map(),wait=new Set();
   let state=ok?'待機中':'このブラウザは未対応（原文で表示）';
   async function translator(src){
-    if(tors.has(src))return tors.get(src);
+    const target=target0();if(tors.has(src+'>'+target))return tors.get(src+'>'+target);
     const opt={sourceLanguage:src,targetLanguage:target};
     let av='unavailable';try{av=await Translator.availability(opt)}catch(e){}
-    if(av==='unavailable'){tors.set(src,Promise.resolve(null));return null}
+    if(av==='unavailable'){tors.set(src+'>'+target,Promise.resolve(null));return null}
     if(av!=='available'&&!(navigator.userActivation&&navigator.userActivation.isActive)){wait.add(src);state='画面をクリックすると翻訳の準備を始めます';return null}
     const p=Translator.create(opt).then(t=>{state='有効（端末内で翻訳）';return t}).catch(()=>null);
-    tors.set(src,p);return p;
+    tors.set(src+'>'+target,p);return p;
   }
-  addEventListener('pointerdown',()=>{for(const src of wait){const opt={sourceLanguage:src,targetLanguage:target};tors.set(src,Translator.create(opt).then(t=>{state='有効（端末内で翻訳）';return t}).catch(()=>null))}wait.clear()},true);
+  addEventListener('pointerdown',()=>{for(const src of wait){const target=target0();const opt={sourceLanguage:src,targetLanguage:target};tors.set(src+'>'+target,Translator.create(opt).then(t=>{state='有効（端末内で翻訳）';return t}).catch(()=>null))}wait.clear()},true);
   async function tr(text,src){
     if(!ok||!text||!src)return null;
     src=src.toLowerCase();
-    if(src===target||src.split('-')[0]===target)return null;
-    const k=src+'|'+text;if(cache.has(k))return cache.get(k);
+    const target=target0();if(src===target||src.split('-')[0]===target)return null;
+    const k=src+'>'+target+'|'+text;if(cache.has(k))return cache.get(k);
     const t=await translator(src);if(!t)return null;
     try{const out=String(await t.translate(text)).trim();const r=out&&out!==text?out:null;cache.set(k,r);return r}catch(e){return null}
   }
-  return{tr,target,ok,get state(){return state}};
+  return{tr,get target(){return target0()},ok,get state(){return state}};
 })();
 /* 国ごとのおもな言語（検索ワードとニュース見出しの翻訳元） */
 const CLANG={JP:'ja',KR:'ko',TW:'zh-Hant',TH:'th',VN:'vi',ID:'id',EG:'ar',SA:'ar',TR:'tr',BR:'pt',AR:'es',MX:'es',CO:'es',CL:'es',ES:'es',FR:'fr',DE:'de',IT:'it',NL:'nl',SE:'sv',PL:'pl',AT:'de',BE:'fr',CH:'de',CZ:'cs',DK:'da',FI:'fi',GR:'el',HU:'hu',IL:'he',NO:'nb',PT:'pt',RO:'ro',UA:'uk',SK:'sk',BG:'bg',HR:'hr',RS:'sr',LT:'lt',LV:'lv',EE:'et',SI:'sl',AE:'ar',QA:'ar',KW:'ar',BH:'ar',OM:'ar',JO:'ar',MY:'ms',HK:'zh',BD:'bn',KZ:'ru',DZ:'ar',MA:'fr',TN:'ar',SN:'fr',CM:'fr',PE:'es',VE:'es',EC:'es',UY:'es',PY:'es',BO:'es',CR:'es',PA:'es',GT:'es',DO:'es',PR:'es',HN:'es',SV:'es'};
@@ -1004,6 +1020,7 @@ const lt=c=>{if(!c.tz){const o=Math.round(c.a[0][0]/15),d=new Date(Date.now()+o*
 const LN={en:'英語版',pt:'ポルトガル語版',es:'スペイン語版',fr:'フランス語版',de:'ドイツ語版',it:'イタリア語版',ko:'韓国語版',zh:'中国語版',ar:'アラビア語版',th:'タイ語版',vi:'ベトナム語版',id:'インドネシア語版',tr:'トルコ語版',nl:'オランダ語版',sv:'スウェーデン語版',pl:'ポーランド語版',hi:'ヒンディー語版',ta:'タミル語版'};
 const firstSentence=(t,max)=>{t=String(t||'');const m=t.match(/^.+?[。．.!?](\s|$)/);let x=(m?m[0]:t).trim();return x.length>max?x.slice(0,max-1)+'…':x};
 /* 調査ファイルの中身はここだけで決まる。full=false は自動ブリーフィング用の短い版 */
+const CATE={conflict:'Armed conflict / security',tension:'Tension / dispute',protest:'Protest',disaster:'Disaster',crime:'Crime / justice',politics:'Politics / diplomacy',aid:'Humanitarian aid',economy:'Economy',health:'Health',science:'Science / tech',culture:'Culture / society',other:'Other'};
 const CATN={conflict:'武力衝突・安全保障',tension:'対立・緊張',protest:'抗議・デモ',disaster:'災害',crime:'事件・司法',politics:'政治・外交',aid:'人道・支援',economy:'経済',health:'保健・医療',science:'科学・技術',culture:'文化・社会',other:'その他'};
 /* 国名・地域名の英語表記（ニュース版・テーマパーク版で使う） */
 const regionEn=cc=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(String(cc||'').toUpperCase())||''}catch(e){return''}};
@@ -1012,35 +1029,35 @@ const PARK_EN={6:'Magic Kingdom',5:'EPCOT',7:"Disney's Hollywood Studios",8:"Dis
 const RESORT_EN={WDW:'Walt Disney World Resort',DLR:'Disneyland Resort',DLP:'Disneyland Paris',TDR:'Tokyo Disney Resort',HKDL:'Hong Kong Disneyland Resort',SHDR:'Shanghai Disney Resort',UOR:'Universal Orlando Resort',USH:'Universal Studios Hollywood',USJ:'Universal Studios Japan',UBR:'Universal Beijing Resort'};
 function newsRows(s,full){
   const w=s.w,c=s.c,bars=Math.max(1,Math.round(mag(w)*10));
-  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前`}
+  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=J(mn<60?`${mn}分前から報道`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前から報道`,mn<60?`reported ${mn} min ago`:`reported ${Math.floor(mn/60)}h ${mn%60}m ago`)}
   const rows=[
     ['SUBJECT',w.head,'hl'+(w.sens?' sens':'')],
-    ['LOCATION',`${w.t}, ${c.name}`],
-    ['CATEGORY',CATN[w.cat]||CATN.other],
-    ['COVERAGE',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.d}媒体${ago?'\n'+ago+'から報道':''}`],
+    ['LOCATION',`${w.t}, ${cN(c)}`],
+    ['CATEGORY',LANG==='en'?(CATE[w.cat]||CATE.other):(CATN[w.cat]||CATN.other)],
+    ['COVERAGE',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.d}${J('媒体',' outlets')}${ago?'\n'+ago:''}`],
   ];
   if(!full){if(w.p)rows.push(['PLACE',firstSentence(w.p.x,90),'prof']);return rows}
-  rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`]);
-  if(w.p)rows.push(['PLACE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`:'\n［Wikipedia］'),'prof']);
+  rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}${night(s.p)>.5?J('（夜）',' (night)'):J('（昼）',' (day)')}`]);
+  if(w.p)rows.push(['PLACE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!==TR.target?J(`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`,`\n[Wikipedia ${w.p.l.toUpperCase()}]`):'\n［Wikipedia］'),'prof']);
   if(w.n.length>1)rows.push(['RELATED',w.n.slice(1).map(x=>`・${x.t}${x.src?`／${x.src}`:''}`).join('\n')]);
   return rows;
 }
 function parkRows(s,full){
   const w=s.w,c=s.c;
-  const ago=t=>{if(!t)return'';const mn=Math.max(1,Math.round((Date.now()-Date.parse(t))/6e4));return mn<60?`${mn}分前`:mn<2880?`${Math.floor(mn/60)}時間前`:`${Math.floor(mn/1440)}日前`};
+  const ago=t=>{if(!t)return'';const mn=Math.max(1,Math.round((Date.now()-Date.parse(t))/6e4));return J(mn<60?`${mn}分前`:mn<2880?`${Math.floor(mn/60)}時間前`:`${Math.floor(mn/1440)}日前`,mn<60?`${mn} min ago`:mn<2880?`${Math.floor(mn/60)}h ago`:`${Math.floor(mn/1440)}d ago`)};
   const rows=[
     ['SUBJECT',w.t,'big'],
-    ['RESORT',`${c.name}, ${regionEn(c.cc)||c.cc}`],
-    ['STATUS',w.open?`運営中・稼働アトラクション ${w.ro}/${w.rt}${w.avg?`\n平均待ち時間 ${w.avg}分`:''}`:'閉園中'],
-    ['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`],
+    ['RESORT',`${c.name}, ${J(regionJa(c.cc),regionEn(c.cc))||c.cc}`],
+    ['STATUS',w.open?J(`運営中・稼働アトラクション ${w.ro}/${w.rt}${w.avg?`\n平均待ち時間 ${w.avg}分`:''}`,`OPEN · rides running ${w.ro}/${w.rt}${w.avg?`\naverage wait ${w.avg} min`:''}`):J('閉園中','CLOSED')],
+    ['LOCAL',`${lt(c)}${night(s.p)>.5?J('（夜）',' (night)'):J('（昼）',' (day)')}`],
   ];
   const ns=w.n||[];
   if(w.open&&w.waits.length){
     const mx=Math.max(60,...w.waits.map(x=>x.min)),list=w.waits.slice(0,full?5:3);
-    rows.push(['WAIT',list.map(x=>{const b=Math.max(1,Math.round(x.min/mx*8));return`${'▮'.repeat(b)}${'▯'.repeat(8-b)} ${String(x.min).padStart(3,' ')}分  ${x.name}`}).join('\n'),'wait']);
+    rows.push(['WAIT',list.map(x=>{const b=Math.max(1,Math.round(x.min/mx*8));return`${'▮'.repeat(b)}${'▯'.repeat(8-b)} ${String(x.min).padStart(3,' ')}${J('分','m')}  ${x.name}`}).join('\n'),'wait']);
   }
-  if(!full){rows.push(['NEWS',ns.length?`${ns[0].t}／${ns[0].src}${ns[0].s?'（'+ago(ns[0].s)+'）':''}`:'最近のニュースは受信していません','prof']);return rows}
-  if(w.p)rows.push(['PROFILE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`:'\n［Wikipedia］'),'prof']);
+  if(!full){rows.push(['NEWS',ns.length?`${ns[0].t}／${ns[0].src}${ns[0].s?'（'+ago(ns[0].s)+'）':''}`:J('最近のニュースは受信していません','No recent news received'),'prof']);return rows}
+  if(w.p)rows.push(['PROFILE',`${w.p.t}：${w.p.x}`+(w.p.l&&w.p.l!==TR.target?J(`\n［Wikipedia ${LN[w.p.l]||w.p.l}］`,`\n[Wikipedia ${w.p.l.toUpperCase()}]`):'\n［Wikipedia］'),'prof']);
   if(ns.length)rows.push(['NEWS',ns.map(x=>`・${x.t}／${x.src}${x.s?'（'+ago(x.s)+'）':''}`).join('\n')]);
   rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`]);
   return rows;
@@ -1052,24 +1069,24 @@ function dossierRows(s,full){
   if(s.c.news)return newsRows(s,full);
   if(s.c.park)return parkRows(s,full);
   const w=s.w,c=s.c,m=mag(w),bars=Math.max(1,Math.round(m*10)),pl=B.place||{name:c.name,how:'est'};
-  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前から`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前から`}
+  let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=J(mn<60?`${mn}分前から急上昇`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前から急上昇`,mn<60?`rising for ${mn} min`:`rising for ${Math.floor(mn/60)}h ${mn%60}m`)}
   const T=(B.slot===s&&B.trans)||{};
   const rows=[
     ['SUBJECT',w.t+(T.subject?`\n（${T.subject}）`:''),'big'],
-    ['ORIGIN',`${c.name} ／ ${pl.name}${pl.how==='match'?'（地名一致）':'（代表地点・推定）'}`],
-    ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago+'急上昇':''}`],
+    ['ORIGIN',`${cN(c)} ／ ${pn(pl)}${pl.how==='match'?J('（地名一致）',' (name match)'):J('（代表地点・推定）',' (estimated)')}`],
+    ['SIGNAL',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.v.toLocaleString()}+${ago?'\n'+ago:''}`],
   ];
-  if(w.g&&w.g.n>=2)rows.push(['GLOBAL',`${w.g.n}か国で同時に急上昇\n${w.g.names.slice(0,8).join('・')}${w.g.n>8?' ほか':''}`,'glob']);
+  if(w.g&&w.g.n>=2){const gn=gNames(w.g);rows.push(['GLOBAL',`${J(`${w.g.n}か国で同時に急上昇`,`Rising in ${w.g.n} countries`)}\n${gn.slice(0,8).join(J('・',', '))}${w.g.n>8?J(' ほか',' and more'):''}`,'glob'])}
   const why=reasonOf(s);
-  rows.push(['WHY',why?`${why.text}${why.src?`／${why.src}`:''}${why.orig?`\n［自動翻訳・原文：${why.orig}］`:''}`:'関連報道なし（理由は未確認）']);
+  rows.push(['WHY',why?`${why.text}${why.src?`／${why.src}`:''}${why.orig?J(`\n［自動翻訳・原文：${why.orig}］`,`\n[auto-translated · original: ${why.orig}]`):''}`:J('関連報道なし（理由は未確認）','No related coverage (reason unknown)')]);
   if(!full){
     const sm=summaryOf(s);if(sm)rows.push(['SUMMARY',sm,'prof']);
     return rows;
   }
-  rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}（${night(s.p)>.5?'夜':'昼'}）`]);
-  if(w.p)rows.push(['PROFILE',`${w.p.t}：${T.prof||w.p.x}`+(w.p.l&&w.p.l!=='ja'?`\n［Wikipedia ${LN[w.p.l]||w.p.l}${T.prof?'・自動翻訳':''}］`:'\n［Wikipedia］'),'prof']);
+  rows.push(['COORD',`${dms(s.p[1],'N','S')} ${dms(s.p[0],'E','W')}`],['LOCAL',`${lt(c)}${night(s.p)>.5?J('（夜）',' (night)'):J('（昼）',' (day)')}`]);
+  if(w.p)rows.push(['PROFILE',`${w.p.t}：${T.prof||w.p.x}`+(w.p.l&&w.p.l!==TR.target?J(`\n［Wikipedia ${LN[w.p.l]||w.p.l}${T.prof?'・自動翻訳':''}］`,`\n[Wikipedia ${w.p.l.toUpperCase()}${T.prof?' · auto-translated':''}]`):'\n［Wikipedia］'),'prof']);
   else if(w.n&&w.n[0]&&w.n[0].sn)rows.push(['BRIEF',w.n[0].sn]);
-  if(w.n&&w.n.length)rows.push(['INTEL',w.n.map((x,i)=>`・${T.intel&&T.intel[i]?T.intel[i]+'（原文：'+x.t+'）':x.t}${x.src?`／${x.src}`:''}`).join('\n')]);
+  if(w.n&&w.n.length)rows.push(['INTEL',w.n.map((x,i)=>`・${T.intel&&T.intel[i]?T.intel[i]+J('（原文：',' (original: ')+x.t+J('）',')'):x.t}${x.src?`／${x.src}`:''}`).join('\n')]);
   return rows;
 }
 
@@ -1116,7 +1133,7 @@ function startBrief(s,manual){
 /* 検索ワード版のサマリー：プロフィール→ニュース見出し→ニュース抜粋の順。何もなければその旨を出す */
 function summaryOf(s){
   const w=s.w,T=(B.slot===s&&B.trans)||{},n0=w.n&&w.n[0];
-  if(w.p&&w.p.x)return T.sum&&w.p.l!=='ja'?firstSentence(T.sum,90)+'\n［自動翻訳］':firstSentence(w.p.x,90);
+  if(w.p&&w.p.x)return T.sum&&w.p.l!==TR.target?firstSentence(T.sum,90)+J('\n［自動翻訳］','\n[auto-translated]'):firstSentence(w.p.x,90);
   if(n0&&n0.sn)return firstSentence(n0.sn,90);
   return'';
 }
@@ -1132,22 +1149,22 @@ function narration(s){
   if(s.c.digest)return DIGEST.say(s);
   if(s.c.gtopic)return GTOPIC.say(s);
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
-  const wx=WX.get(s.p),wj=wx?`現地は${wx.ja}、${Math.round(wx.t)}℃。`:'';
-  if(c.park){const top=w.waits&&w.waits[0];return w.open?`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`:`${w.t}は現在閉園中。${wj}`}
-  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return`${w.t}（${c.name}）より報告。${h}`}
+  const wx=WX.get(s.p),wj=wx?J(`現地は${wx.ja}、${Math.round(wx.t)}℃。`,` ${wx.en.toLowerCase()}, ${Math.round(wx.t)}°C.`):'';
+  if(c.park){const top=w.waits&&w.waits[0];return w.open?J(`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`,`${w.t} is open.${wj}${top?` Longest wait: ${top.name}, ${top.min} min.`:''}`):J(`${w.t}は現在閉園中。${wj}`,`${w.t} is closed.${wj}`)}
+  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return J(`${w.t}（${cN(c)}）より報告。${h}`,`Report from ${w.t}, ${cN(c)}. ${h}`)}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
   const why=reasonOf(s),cut=t=>t.length>70?t.slice(0,69)+'…':t;
   const sm=why?'関連報道：'+cut(why.text):(summaryOf(s).split('\n')[0]?cut(summaryOf(s).split('\n')[0]):'');
-  const gl=w.g&&w.g.n>=2?`${w.g.n}か国で同時に上昇中。`:'';
+  const gl=w.g&&w.g.n>=2?J(`${w.g.n}か国で同時に上昇中。`,` Rising in ${w.g.n} countries.`):'';
   const sj=subj.length>30?subj.slice(0,29)+'…':subj;
-  return`${pl.name}にて「${sj}」が急上昇。${gl}`;
+  return J(`${pn(pl)}にて「${sj}」が急上昇。${gl}`,`"${sj}" is surging in ${pn(pl)}.${gl}`);
 }
 function tagLines(s){if(s.c.quake)return QUAKE.tag(s);return tagLines0(s).concat((wx=>wx?[`WX:${wx.en} ${Math.round(wx.t)}°C`]:[])(WX.get(s.p)))}
 function tagLines0(s){
   const w=s.w,c=s.c,d=new Date(),p=n=>String(n).padStart(2,'0');
   const date=`DATE:${p(d.getUTCHours())}${p(d.getUTCMinutes())}hrs ${MON[d.getUTCMonth()].charAt(0)+MON[d.getUTCMonth()].slice(1).toLowerCase()}${d.getUTCDate()} ${d.getUTCFullYear()}`;
-  const area=`AREA:${(B.place&&B.place.name)||w.t}`;
+  const area=`AREA:${(B.place&&pn(B.place))||w.t}`;
   if(c.park)return[date,`AREA:${w.t}`,w.open?`OPEN:${w.ro}/${w.rt}`+(w.avg>0?`  AVG WAIT:${w.avg}min`:''):'STATUS:CLOSED'];
   if(c.news)return[date,area,`COVERAGE:${w.d} SOURCES`];
   return[date,area,`SIGNAL:${w.v.toLocaleString()}+`];
@@ -1164,16 +1181,16 @@ function showDossier(){
   B.rows=dossierRows(s,B.manual);
   const wx=s.c.special?null:WX.get(s.p);
   const fr=s.c.special?null:SND.fieldFor((B.place&&B.place.name)||'');
-  if(fr)B.rows.push(['FIELD REC',`${fr.title||'現地録音'}${fr.date?`（${fr.date}）`:''}\n［録音：beeptaro］`]);
-  if(wx)B.rows.splice(Math.min(2,B.rows.length),0,['WEATHER',`${wx.ja}　${wx.t.toFixed(1)}℃${wx.h!=null?`　湿度${wx.h}%`:''}${wx.w!=null?`　風${(+wx.w).toFixed(1)}m/s`:''}\n［現在・Open-Meteo.com］`]);
+  if(fr)B.rows.push(['FIELD REC',`${fr.title||J('現地録音','Field recording')}${fr.date?`（${fr.date}）`:''}\n${J('［録音：beeptaro］','[recorded by beeptaro]')}`]);
+  if(wx)B.rows.splice(Math.min(2,B.rows.length),0,['WEATHER',J(`${wx.ja}　${wx.t.toFixed(1)}℃${wx.h!=null?`　湿度${wx.h}%`:''}${wx.w!=null?`　風${(+wx.w).toFixed(1)}m/s`:''}\n［現在・Open-Meteo.com］`,`${wx.en}  ${wx.t.toFixed(1)}°C${wx.h!=null?`  RH ${wx.h}%`:''}${wx.w!=null?`  wind ${(+wx.w).toFixed(1)} m/s`:''}\n[now · Open-Meteo.com]`)]);
   dsBody.innerHTML=B.rows.map(r=>`<dt>${esc(r[0])}</dt><dd${r[2]?' class="'+r[2]+'"':''}></dd>`).join('');
   B.total=B.rows.reduce((n,r)=>n+[...r[1]].length,0);B.typed=reduce?B.total:0;
   const L=[];
-  if(s.c.special){dsLinks.innerHTML=(s.w.links||[]).map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}else if(!B.manual){dsLinks.innerHTML='<span class="hint">ワードをクリックすると詳細とリンクを表示</span>'}else{
-  (s.w.n||[]).forEach((x,i)=>L.push([x.u,`ニュース${i+1}を開く${x.src?`（${x.src}）`:''}`]));
-  if(s.w.p&&s.w.p.u)L.push([s.w.p.u,'Wikipediaを開く']);
-  if(s.w.qt)L.push([s.w.qt,'Queue-Timesでこのパークを見る']);
-  L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),'Googleで検索する']);
+  if(s.c.special){dsLinks.innerHTML=(s.w.links||[]).map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}else if(!B.manual){dsLinks.innerHTML=`<span class="hint">${J('ワードをクリックすると詳細とリンクを表示','Click a word for details and links')}</span>`}else{
+  (s.w.n||[]).forEach((x,i)=>L.push([x.u,J(`ニュース${i+1}を開く`,`Open news ${i+1}`)+(x.src?`（${x.src}）`:'')]));
+  if(s.w.p&&s.w.p.u)L.push([s.w.p.u,J('Wikipediaを開く','Open Wikipedia')]);
+  if(s.w.qt)L.push([s.w.qt,J('Queue-Timesでこのパークを見る','View on Queue-Times')]);
+  L.push(['https://www.google.com/search?q='+encodeURIComponent(s.w.t),J('Googleで検索する','Search on Google')]);
   dsLinks.innerHTML=L.map(([u,t])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join('');}
   ds.scrollTop=0;
   ds.classList.add('on');
@@ -1200,7 +1217,7 @@ function recon(p){
   let km=[1,2,5,10,20,50].find(k=>k*1000/mpp>=50)||50;
   $('rcBar').style.width=Math.round(km*1000/mpp)+'px';$('rcKm').textContent=km+' KM';
   const tpl=GIBS[gibsIdx];let ok=0,bad=0,total=0;
-  const fail=()=>{if(seq!==reconSeq)return;if(gibsIdx<GIBS.length-1){gibsIdx++;recon(p)}else $('rcMsg').textContent='NO SIGNAL — 衛星画像を取得できません'};
+  const fail=()=>{if(seq!==reconSeq)return;if(gibsIdx<GIBS.length-1){gibsIdx++;recon(p)}else $('rcMsg').textContent=J('NO SIGNAL — 衛星画像を取得できません','NO SIGNAL — satellite image unavailable')};
   for(let dy=-ry;dy<=ry;dy++)for(let dx=-rx;dx<=rx;dx++){
     const tx=((cx+dx)%n+n)%n,ty=cy+dy;if(ty<0||ty>=n)continue;
     const im=new Image();total++;
@@ -1243,7 +1260,7 @@ function stepBrief(t,dt){
     const xy=proj(s.p);if(xy)AC.readoutStep(t,xy[0],xy[1]);
     if(t-B.t0>(reduce?0:1500)&&(B.transDone||t-B.t0>4000)){B.phase='switch';B.t0=t;AC.readoutOff();AC.channel(s.c.digest?'PORT 1 * HOURLY DIGEST':s.c.gtopic?'PORT 1 * GLOBAL SIGNAL':s.c.quake?'PORT 2 * SATCAM // SEISMIC':'PORT 2 * SATCAM',B.full)}
   }else if(B.phase==='switch'){
-    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.mapOnly)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&B.place.name)||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(s.c.gtopic)GTOPIC.mark(s);if(!s.c.special)SND.scene(WX.get(s.p),(B.place&&B.place.name)||'');if(!s.w.sens)SND.fx.ping()}
+    if(t-B.t0>(reduce?0:300)){B.phase='hold';B.t0=t;if(!s.c.mapOnly)SAT.show(s,s.c.special?'':s.c.code&&s.c.code.length===2?s.c.code:(s.c.cc||''),(B.place&&pn(B.place))||s.w.t,tagLines(s));showDossier();AC.say(narration(s));s.pulse=1;if(s.c.digest)DIGEST.mark();if(s.c.gtopic)GTOPIC.mark(s);if(!s.c.special)SND.scene(WX.get(s.p),(B.place&&B.place.name)||'');if(!s.w.sens)SND.fx.ping()}
   }else if(B.phase==='hold'){
     if(B.typed<B.total){B.typed=Math.min(B.total,B.typed+dt*Math.max(48,B.total/3.4));renderTyped();SND.fx.tick();if(ds.scrollHeight>ds.clientHeight)ds.scrollTop=ds.scrollHeight;if(B.typed>=B.total){dsLinks.classList.add('on');B.hold=t;setTimeout(()=>{try{ds.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}catch(e){ds.scrollTop=0}},1800)}}
     else if(t-B.hold>(B.manual?22000:s.c.special?16000:Math.min(13000,7500+B.total*25)))endBrief();
@@ -1581,7 +1598,7 @@ const PHOTO=(()=>{
   }
   function fill(F,v,label){
     F.hd.textContent=label;
-    F.cr.innerHTML=`写真: ${esc(v.a||'')} / ${esc(v.l||'')} / <a href="${esc(okUrl(v.f)?v.f:'https://commons.wikimedia.org/')}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    F.cr.innerHTML=`${J('写真','Photo')}: ${esc(v.a||'')} / ${esc(v.l||'')} / <a href="${esc(okUrl(v.f)?v.f:'https://commons.wikimedia.org/')}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
   }
   function reveal(F,my,delay){
     const go=()=>{if(my!==seq)return;timers.push(setTimeout(()=>{if(my===seq){F.f.classList.remove('on');void F.f.offsetWidth;F.f.classList.add('on');SND.fx.scan()}},reduce?0:delay))};
@@ -1594,7 +1611,7 @@ const PHOTO=(()=>{
       const step=()=>{if(my!==seq)return;const v=list[i%list.length];fill(F,v,label+(list.length>1?` ${i%list.length+1}/${list.length}`:''));F.img.onload=null;F.img.src=v.u;reveal(F,my,i?0:1300);i++;if(list.length>1)altT=setTimeout(step,i===1?7000:5600)};
       step();return;
     }
-    list.forEach((v,i)=>{const F=figs[i];fill(F,v,i?label+'・周辺':label);F.img.onload=null;F.img.src=v.u;reveal(F,my,1300+i*900)});
+    list.forEach((v,i)=>{const F=figs[i];fill(F,v,i?label+J('・周辺',' · nearby'):label);F.img.onload=null;F.img.src=v.u;reveal(F,my,1300+i*900)});
   }
   function hide(){seq++;timers.forEach(clearTimeout);timers=[];clearTimeout(altT);figs.forEach(F=>F.f.classList.remove('on'))}
   return{load,show,hide};
@@ -1622,8 +1639,8 @@ const QUAKE=(()=>{
   }
   function alert(e){
     if(Date.now()-alertAt<90e3)return;alertAt=Date.now();
-    const s=specialSlot('QK',{quake:true,wide:true,name:'地震',rc:'SEISMIC'},{t:`M${e.mag.toFixed(1)}`,q:e,v:0,
-      links:[[e.url,'USGSの詳細を開く'],['https://www.jma.go.jp/bosai/map.html#contents=earthquake_map','気象庁の地震情報を開く']]},[e.lon,e.lat],placeJa(e.place));
+    const s=specialSlot('QK',{quake:true,wide:true,name:J('地震','EARTHQUAKE'),rc:'SEISMIC'},{t:`M${e.mag.toFixed(1)}`,q:e,v:0,
+      links:[[e.url,J('USGSの詳細を開く','Open USGS details')],['https://www.jma.go.jp/bosai/map.html#contents=earthquake_map',J('気象庁の地震情報を開く','Open JMA earthquake info')]]},[e.lon,e.lat],placeJa(e.place));
     SPECIAL.push(s,true);
     if(B.phase!=='idle')abortBrief(0);
   }
@@ -1631,12 +1648,12 @@ const QUAKE=(()=>{
   function rows(s){const e=s.w.q,lv=Math.max(1,Math.min(10,Math.round(e.mag)));
     const at=new Date(e.time),ago=Math.max(1,Math.round((Date.now()-e.time)/6e4));
     const jst=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(at);
-    const r=[['EVENT','地震（速報値）','big'],['MAGNITUDE',`${'▮'.repeat(lv)}${'▯'.repeat(10-lv)} M${e.mag.toFixed(1)}`],['LOCATION',e.place||'不明'],
-      ['DEPTH',isFinite(e.depth)?`${e.depth.toFixed(0)} km`:'不明'],['TIME',`${dtg(at)}（日本時間 ${jst}・${ago}分前）`],['COORD',`${dms(e.lat,'N','S')} ${dms(e.lon,'E','W')}`]];
-    if(e.tsunami)r.push(['TSUNAMI','USGSが津波に関する情報の対象としています。公式の津波情報を必ず確認してください。']);
-    r.push(['NOTE','USGSの自動速報値です。震度・津波などの公式情報は各国の気象機関（日本は気象庁）で確認してください。','prof']);
+    const r=[['EVENT',J('地震（速報値）','Earthquake (preliminary)'),'big'],['MAGNITUDE',`${'▮'.repeat(lv)}${'▯'.repeat(10-lv)} M${e.mag.toFixed(1)}`],['LOCATION',e.place||J('不明','unknown')],
+      ['DEPTH',isFinite(e.depth)?`${e.depth.toFixed(0)} km`:J('不明','unknown')],['TIME',`${dtg(at)}${J(`（日本時間 ${jst}・${ago}分前）`,` (JST ${jst} · ${ago} min ago)`)}`],['COORD',`${dms(e.lat,'N','S')} ${dms(e.lon,'E','W')}`]];
+    if(e.tsunami)r.push(['TSUNAMI',J('USGSが津波に関する情報の対象としています。公式の津波情報を必ず確認してください。','USGS has flagged this event for tsunami information. Always check official tsunami warnings.')]);
+    r.push(['NOTE',J('USGSの自動速報値です。震度・津波などの公式情報は各国の気象機関（日本は気象庁）で確認してください。','Automatic preliminary values from USGS. Check your national weather agency (JMA in Japan) for official intensity and tsunami information.'),'prof']);
     return r}
-  function say(s){const e=s.w.q;return`地震を検知。${e.place}、マグニチュード${e.mag.toFixed(1)}、深さ${isFinite(e.depth)?e.depth.toFixed(0)+'キロ':'不明'}。速報値。`}
+  function say(s){const e=s.w.q;return J(`地震を検知。${e.place}、マグニチュード${e.mag.toFixed(1)}、深さ${isFinite(e.depth)?e.depth.toFixed(0)+'キロ':'不明'}。速報値。`,`Earthquake detected. ${e.place}, magnitude ${e.mag.toFixed(1)}, depth ${isFinite(e.depth)?e.depth.toFixed(0)+' km':'unknown'}. Preliminary.`)}
   function tag(s){const e=s.w.q,d=new Date(e.time),p=n=>String(n).padStart(2,'0');return[`EVENT:EARTHQUAKE M${e.mag.toFixed(1)}`,`TIME:${p(d.getUTCHours())}${p(d.getUTCMinutes())}Z`,`DEPTH:${isFinite(e.depth)?e.depth.toFixed(0):'--'}km`]}
   /* 地球儀上：過去24時間の地震を小さな輪で */
   function draw(t){
@@ -1659,16 +1676,16 @@ const DIGEST=(()=>{
   let lastH=-1,items=[];
   function build(){
     const now=Date.now(),list=[];
-    if(FEED==='parks'){for(const x of slots)if(x.w&&x.w.open&&x.w.waits&&x.w.waits[0])list.push({s:x,a:x.w.t,b:`${x.w.waits[0].name} ${x.w.waits[0].min}分`,v:x.w.waits[0].min})}
-    else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:x.w.head||x.w.t,b:`${x.c.name}・${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
-    else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:w.g&&w.g.n>=2?`${w.g.n}か国で同時上昇（${w.g.names.slice(0,4).join('・')}${w.g.n>4?'ほか':''}）`:`${x.c.name}${age<=60?`・${Math.max(1,Math.round(age))}分前から`:''}`,v:w.v*(age<=60?3:1)*(w.g?1+w.g.n:1)})}}
+    if(FEED==='parks'){for(const x of slots)if(x.w&&x.w.open&&x.w.waits&&x.w.waits[0])list.push({s:x,a:x.w.t,b:`${x.w.waits[0].name} ${x.w.waits[0].min}${J('分',' min')}`,v:x.w.waits[0].min})}
+    else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:x.w.head||x.w.t,b:`${cN(x.c)}${J('・',' · ')}${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
+    else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:w.g&&w.g.n>=2?J(`${w.g.n}か国で同時上昇（${gNames(w.g).slice(0,4).join('・')}${w.g.n>4?'ほか':''}）`,`rising in ${w.g.n} countries (${gNames(w.g).slice(0,4).join(', ')}${w.g.n>4?' …':''})`):`${cN(x.c)}${age<=60?J(`・${Math.max(1,Math.round(age))}分前から`,` · last ${Math.max(1,Math.round(age))} min`):''}`,v:w.v*(age<=60?3:1)*(w.g?1+w.g.n:1)})}}
     list.sort((p,q)=>q.v-p.v);const seen=new Set();return list.filter(x=>{const k=String(x.a).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);
   }
   function make(){
     items=build();if(!items.length)return null;
     const top=items[0].s,d=new Date(),p=n=>String(n).padStart(2,'0');
-    const ttl=FEED==='parks'?'待ち時間 上位':FEED==='news'?'注目の報告':'過去1時間の急上昇';
-    return specialSlot('HR',{digest:true,mapOnly:true,name:'定時報告',rc:'HOURLY'},{t:`${p(d.getHours())}:00 定時報告`,ttl,v:0},top.p.slice(),'定時報告');
+    const ttl=FEED==='parks'?J('待ち時間 上位','Longest waits'):FEED==='news'?J('注目の報告','Top reports'):J('過去1時間の急上昇','Rising in the past hour');
+    return specialSlot('HR',{digest:true,mapOnly:true,name:J('定時報告','HOURLY REPORT'),rc:'HOURLY'},{t:`${p(d.getHours())}:00 ${J('定時報告','HOURLY REPORT')}`,ttl,v:0},top.p.slice(),J('定時報告','HOURLY REPORT'));
   }
   function rows(s){
     const r=[['REPORT',`${s.w.t}`,'big'],['TOPIC',s.w.ttl]];
@@ -1676,7 +1693,8 @@ const DIGEST=(()=>{
     return r;
   }
   function say(s){
-    const cut=t=>{t=String(t);return t.length>32?t.slice(0,31)+'…':t};const a=items.slice(0,3).map(x=>`「${cut(x.a)}」`).join('、');
+    const cut=t=>{t=String(t);return t.length>32?t.slice(0,31)+'…':t};const a=items.slice(0,3).map(x=>J(`「${cut(x.a)}」`,`"${cut(x.a)}"`)).join(J('、',', '));
+    if(LANG==='en')return FEED==='parks'?`Hourly report. Longest waits now: ${a}.`:FEED==='news'?`Hourly report. Main reports this hour: ${a}.`:`Hourly report. Searches rising in the past hour: ${a} and more.`;
     return FEED==='parks'?`定時報告。現在もっとも待ち時間が長いのは ${a}。`:FEED==='news'?`定時報告。この時間の主な報告は ${a}。`:`定時報告。過去1時間で急上昇した検索は ${a} など。`;
   }
   function mark(){items.forEach(x=>{x.s.pulse=1})}
@@ -1703,34 +1721,34 @@ const GTOPIC=(()=>{
     /* 国ごとの強さ：その話題のワードを各国から集め、都市まで推定する */
     const by=new Map();
     for(const c of C)for(const w of c.w||[]){if(w.g!==g)continue;const o=by.get(c.code);if(o&&o.v>=w.v)continue;
-      const pl=resolvePlace(c,w);by.set(c.code,{c,w,p:pl.p,name:c.name,city:pl.name,how:pl.how,v:w.v})}
+      const pl=resolvePlace(c,w);by.set(c.code,{c,w,p:pl.p,get name(){return cN(c)},get city(){return pn(pl)},how:pl.how,v:w.v})}
     const pts=[...by.values()].sort((a,b)=>b.v-a.v);
     const ctr=pts.length?d3.geoCentroid({type:'MultiPoint',coordinates:pts.slice(0,8).map(x=>x.p)}):src.p;
     /* 理由：関連報道の見出しを、違う国・違う媒体から最大2本 */
     const why=[];const seen=new Set();
     for(const x of pts){if(why.length>=2)break;const n=(x.w.n||[])[0];if(!n||!n.t||seen.has(n.u||n.t)||seen.has(n.src))continue;seen.add(n.u||n.t);if(n.src)seen.add(n.src);why.push({t:n.t,src:n.src||'',u:n.u,c:x.c,tr:''})}
-    const links=[[`https://www.google.com/search?q=${encodeURIComponent(src.w.t)}`,'Googleで検索']];
-    for(const y of why)if(okUrl(y.u))links.push([y.u,`関連報道を開く（${y.src||'news'}）`]);
+    const links=[[`https://www.google.com/search?q=${encodeURIComponent(src.w.t)}`,J('Googleで検索','Search on Google')]];
+    for(const y of why)if(okUrl(y.u))links.push([y.u,J('関連報道を開く','Open related coverage')+`（${y.src||'news'}）`]);
     const prof=pts.map(x=>x.w.p).find(p=>p&&p.x);
     cur={pts,why,g};
     const slot=specialSlot('GL',{gtopic:true,mapOnly:true,name:'GLOBAL',rc:'GLOBAL'},{t:src.w.t,v:src.w.v,g,src:src.w,links,prof},ctr,'GLOBAL');
     /* 外国語の見出しは自動翻訳（間に合えば表示に反映） */
-    why.forEach(y=>{if(/[぀-ヿ一-鿿]/.test(y.t))return;TR.tr(y.t,langOf(y.c,y.t)).then(r=>{if(r&&r!==y.t){y.tr=r;if(B.slot===slot){B.rows=rows(slot);if(typeof rerenderDossier==='function')rerenderDossier()}}}).catch(()=>{})});
+    why.forEach(y=>{if(LANG==='ja'&&/[぀-ヿ一-鿿]/.test(y.t))return;TR.tr(y.t,langOf(y.c,y.t)).then(r=>{if(r&&r!==y.t){y.tr=r;if(B.slot===slot){B.rows=rows(slot);if(typeof rerenderDossier==='function')rerenderDossier()}}}).catch(()=>{})});
     return slot;
   }
   function rows(s){
     const g=s.w.g,mx=cur.pts.length?cur.pts[0].v:1;
     const r=[['SUBJECT',s.w.t,'big']];
-    cur.why.forEach((y,i)=>r.push([i?'':'WHY',`${y.tr||y.t}${y.src?`／${y.src}`:''}${y.tr?`\n［自動翻訳・原文：${y.t}］`:''}`,i?'':'why']));
-    if(!cur.why.length)r.push(['WHY','関連報道なし（理由は未確認）']);
-    r.push(['GLOBAL',`${g.n}か国で同時に急上昇`,'glob']);
+    cur.why.forEach((y,i)=>r.push([i?'':'WHY',`${y.tr||y.t}${y.src?`／${y.src}`:''}${y.tr?J(`\n［自動翻訳・原文：${y.t}］`,`\n[auto-translated · original: ${y.t}]`):''}`,i?'':'why']));
+    if(!cur.why.length)r.push(['WHY',J('関連報道なし（理由は未確認）','No related coverage (reason unknown)')]);
+    r.push(['GLOBAL',J(`${g.n}か国で同時に急上昇`,`Rising in ${g.n} countries`),'glob']);
     cur.pts.slice(0,5).forEach((x,i)=>{const bars=Math.max(1,Math.round(10*Math.sqrt(x.v/mx)));
-      r.push([i?'':'HOTSPOTS',`#${i+1} ${x.name}・${x.city}${x.how==='match'?'':'（推定）'}\n${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${x.v.toLocaleString()}+`,'hot'])});
-    if(cur.pts.length>5)r.push(['',`ほか ${cur.pts.length-5}か国：${cur.pts.slice(5,13).map(x=>x.name).join('・')}${cur.pts.length>13?' など':''}`]);
+      r.push([i?'':'HOTSPOTS',`#${i+1} ${x.name}${J('・',' / ')}${x.city}${x.how==='match'?'':J('（推定）',' (est.)')}\n${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${x.v.toLocaleString()}+`,'hot'])});
+    if(cur.pts.length>5)r.push(['',J(`ほか ${cur.pts.length-5}か国：${cur.pts.slice(5,13).map(x=>x.name).join('・')}${cur.pts.length>13?' など':''}`,`+${cur.pts.length-5} more: ${cur.pts.slice(5,13).map(x=>x.name).join(', ')}${cur.pts.length>13?' …':''}`)]);
     if(s.w.prof)r.push(['SUMMARY',firstSentence(s.w.prof.x,90),'prof']);
     return r;
   }
-  function say(s){const t=s.w.t.length>28?s.w.t.slice(0,27)+'…':s.w.t,top=cur&&cur.pts[0];return`「${t}」が${s.w.g.n}か国で同時に急上昇。${top?`最も多いのは${top.name}。`:''}`}
+  function say(s){const t=s.w.t.length>28?s.w.t.slice(0,27)+'…':s.w.t,top=cur&&cur.pts[0];return J(`「${t}」が${s.w.g.n}か国で同時に急上昇。${top?`最も多いのは${top.name}。`:''}`,`"${t}" is rising in ${s.w.g.n} countries at once.${top?` Strongest in ${top.name}.`:''}`)}
   function mark(s){}
   function draw(t){
     const s=B.slot;if(!s||!s.c.gtopic||!cur||B.phase==='idle')return;const c=center();
