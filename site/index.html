@@ -189,6 +189,7 @@ body.brief .head{opacity:.35}
 <button id="bClose">[ CLOSE ]</button>
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button></div>
+<div class="opt"><span>MAP</span><button id="cfgMap" aria-pressed="false">GLOBE</button><small style="color:var(--dim);font-size:12px">FLAT＝世界全体を1枚の平面地図で（イコールアース図法）</small></div>
 <div class="opt"><span>GLOBE</span><button id="cfgGlobe" aria-pressed="false">LINE</button><small style="color:var(--dim);font-size:12px">TYPE＝陸地を各国の急上昇ワードで描く</small></div>
 <div class="opt"><span>CLOUDS</span><button id="cfgCloud" aria-pressed="false">OFF</button></div>
 <div class="opt"><span>NIGHT</span><button id="cfgNight" aria-pressed="true">AUTO 23–7</button><small style="color:var(--dim);font-size:12px">夜は暗く・効果音と割り込み音を止める</small></div>
@@ -480,8 +481,15 @@ function resolvePlace(c,w){
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const proj=d3.geoOrthographic().clipAngle(90).precision(.6);
-const path=d3.geoPath(proj,ctx);
+/* 地図の描き方：GLOBE（地球儀・正射図法）／ FLAT（平面・イコールアース図法） */
+const ORTHO=d3.geoOrthographic().clipAngle(90).precision(.6),FLATP=d3.geoEqualEarth().precision(.6);
+let FLAT=false;try{FLAT=localStorage.getItem('ng_map')==='flat'}catch(e){}
+if(/[?&]map=flat\b/.test(location.search))FLAT=true;
+let proj=FLAT?FLATP:ORTHO,path=d3.geoPath(proj,ctx);
+let FS=1;
+/* 見えている側かどうかの距離（平面地図では全部見えるので 0） */
+const vd=(p,c)=>FLAT?0:d3.geoDistance(p,c);
+function setMap(flat){FLAT=!!flat;proj=FLAT?FLATP:ORTHO;path=d3.geoPath(proj,ctx);try{localStorage.setItem('ng_map',FLAT?'flat':'globe')}catch(e){}size();if(typeof TYPE!=='undefined')TYPE.rebuild&&0}
 const grat=d3.geoGraticule10();
 const DEG=Math.PI/180;
 let W=0,H=0,R=0,dpr=1,land=null,dust=[],paused=false,drag=null,resumeAt=0,hits=[];
@@ -518,7 +526,9 @@ function size(){
   dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   R=W<600?Math.min(W*.43,H*.34):Math.min(W*.36,H*.42);
-  proj.translate([W/2,W<600?H*.5:H*.52]);
+  ORTHO.translate([W/2,W<600?H*.5:H*.52]);
+  const fit=d3.geoEqualEarth().fitExtent(W<600?[[W*.02,H*.3],[W*.98,H*.7]]:[[W*.05,H*.19],[W*.95,H*.83]],{type:'Sphere'});
+  FS=fit.scale();FLATP.translate(fit.translate());
 }
 addEventListener('resize',size);size();
 
@@ -549,6 +559,7 @@ function drawBg(t){
   ctx.globalAlpha=1;
   const[cx,cy]=proj.translate();
   drawGrid(cx,cy);
+  if(FLAT)return;
   const RZ=proj.scale(),g=ctx.createRadialGradient(cx,cy,RZ*.97,cx,cy,RZ*1.22);
   g.addColorStop(0,P('ph',.16));g.addColorStop(.3,P('ph',.05));g.addColorStop(1,P('ph',0));
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,RZ*1.22,0,7);ctx.fill();
@@ -629,6 +640,7 @@ const CFG=(()=>{
   /* 画面焼け対策：3分ごとに固定表示を小さな円周上でずらす */
   let shiftI=0;function shift(){shiftI=(shiftI+1)%8;const a=shiftI/8*Math.PI*2,r=reduce?2:5;document.documentElement.style.setProperty('--sx',Math.round(Math.cos(a)*r)+'px');document.documentElement.style.setProperty('--sy',Math.round(Math.sin(a)*r)+'px')}
   function init(){
+    const mb=()=>{const b=$('cfgMap');b.textContent=FLAT?'FLAT':'GLOBE';b.setAttribute('aria-pressed',FLAT)};$('cfgMap').onclick=()=>{setMap(!FLAT);mb()};mb();
     const gb=()=>{const b=$('cfgGlobe');b.textContent=TYPE.on?'TYPE':'LINE';b.setAttribute('aria-pressed',TYPE.on)};$('cfgGlobe').onclick=()=>{TYPE.on=!TYPE.on;gb()};gb();
     if(/[?&]globe=type\b/.test(location.search))TYPE.on=true,gb();
     $('cfgNight').onclick=()=>{nightAuto=!nightAuto;try{localStorage.setItem('ng_night',nightAuto?'1':'0')}catch(e){}nightBtn();nightTick()};nightBtn();nightTick();
@@ -647,7 +659,7 @@ function drawGlobe(){
   ctx.beginPath();path(d3.geoCircle().center(S).radius(90)());ctx.fillStyle=P('ph',.045);ctx.fill();
   ctx.beginPath();path(grat);ctx.strokeStyle=P('ph',.13);ctx.lineWidth=.5;ctx.stroke();
   if(land){ctx.beginPath();path(land);ctx.fillStyle=P('ph',.07);ctx.fill();ctx.strokeStyle=P('hi',.62);ctx.lineWidth=.8;ctx.stroke()}
-  CLOUD.draw(performance.now(),g=>night(g));
+  if(!FLAT)CLOUD.draw(performance.now(),g=>night(g));
   const A=anti();
   ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.fillStyle=P('bg',.3);ctx.fill();
   ctx.setLineDash([3,5]);ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.strokeStyle=P('hi',.5);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
@@ -701,7 +713,7 @@ const TYPE=(()=>{
     const c=center(),RZ=proj.scale(),fs=Math.max(7,Math.round(RZ*H_DEG*DEG*1.02)),tg=B.slot&&B.slot.w;
     ctx.save();ctx.font=FONT(fs);ctx.textAlign='left';ctx.textBaseline='middle';
     for(const r of rows){
-      const dist=d3.geoDistance(r.p,c);if(dist>1.42)continue;
+      const dist=vd(r.p,c);if(dist>1.42)continue;
       const xy=proj(r.p);if(!xy)continue;
       const cosA=Math.cos(dist),n=night(r.p),hot=r.w&&tg&&r.w.t===tg.t;
       const a=Math.min(1,Math.max(0,(cosA-.08)*2.2))*(r.c?(.22+.5*n+(r.w&&r.w.v>=5000?.15:0)):.12);
@@ -717,7 +729,7 @@ const TYPE=(()=>{
 function drawDust(t){
   const c=center();ctx.fillStyle=P('ink');
   for(const d of dust){
-    if(d3.geoDistance(d.p,c)>1.45)continue;
+    if(vd(d.p,c)>1.45)continue;
     const n=night(d.p);if(n<.05)continue;
     const xy=proj(d.p);
     ctx.globalAlpha=n*d.a*.8*(reduce?1:.6+.4*Math.sin(t/900+d.ph));
@@ -732,7 +744,7 @@ function drawWords(t,dt){
     if(!s.out&&!paused&&!reduce&&t>s.swap)s.out=true;
     if(s.out&&s.al<.02){s.out=false;s.w=nextWord(s.c);s.swap=t+9e3+rnd()*16e3}
     if(!s.w){s.al=0;continue}
-    const dist=d3.geoDistance(s.p,c);
+    const dist=vd(s.p,c);
     const front=dist<Math.PI/2-.05;
     if(!front){s.al=Math.max(0,s.al-dt*2);continue}
     const cosA=Math.cos(dist),n=s.c.park?(s.w.open?1:0):night(s.p),m=mag(s.w);
@@ -785,7 +797,7 @@ let nextPulse=performance.now()+2500;
 function maybePulse(t){
   if(paused||reduce||t<nextPulse)return;
   nextPulse=t+2200+rnd()*3200;
-  const c=center(),cand=slots.filter(s=>s.al>.6&&!s.out&&s.pulse===0&&d3.geoDistance(s.p,c)<1.2&&night(s.p)>.5);
+  const c=center(),cand=slots.filter(s=>s.al>.6&&!s.out&&s.pulse===0&&vd(s.p,c)<1.2&&night(s.p)>.5);
   if(cand.length)cand[Math.floor(rnd()*cand.length)].pulse=1;
 }
 
@@ -816,8 +828,8 @@ function frameBody(t){
   if(t-lastSun>3e4){S=sun();lastSun=t}
   if(!paused&&!drag&&!reduce&&t>resumeAt&&B.phase==='idle')rot[0]+=dt*3.2;
   if(!paused)stepBrief(t,dt);
-  zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale(R*zoom);
-  proj.rotate(rot);
+  zoom+=(zoomTo-zoom)*Math.min(1,dt*2.2);proj.scale((FLAT?FS:R)*zoom);
+  proj.rotate(FLAT?[rot[0],0]:rot);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawBg(t);drawGlobe();if(!TYPE.draw(t))drawDust(t);maybePulse(t);drawWords(t,dt);drawReticle(t);QUAKE.draw(t);DIGEST.draw(t);if(SAT.on)SAT.draw(t);AC.subStep(t);
   if(t-lastUi>1000){ui();lastUi=t}
@@ -1017,7 +1029,7 @@ function pickTarget(retry){
   for(const s of slots){
     if(!s.w||recent.includes(s.c.code))continue;
     if(s.c.park&&!s.w.open)continue;
-    const sc=mag(s.w)+night(s.p)*.25+(s.w.p||s.w.n?.35:0)+(s.w.g?Math.min(.9,.25*s.w.g.n):0)+rnd()*.7-d3.geoDistance(s.p,c)*.08;
+    const sc=mag(s.w)+night(s.p)*.25+(s.w.p||s.w.n?.35:0)+(s.w.g?Math.min(.9,.25*s.w.g.n):0)+rnd()*.7-vd(s.p,c)*.08;
     if(sc>bs){bs=sc;best=s}
   }
   if(!best&&!retry){recent=[];return pickTarget(true)}
@@ -1046,7 +1058,7 @@ function startBrief(s,manual){
   B.to=[lon,Math.max(-60,Math.min(60,-(s.p[1]*.85+dy)))];
   const ang=Math.hypot(lon-B.from[0],B.to[1]-B.from[1]);
   B.dur=reduce?1:Math.min(3600,1300+ang*14);
-  zoomTo=s.c.digest?.92:s.c.quake?1.1:W<600?1.05:1.24;
+  zoomTo=FLAT?1:s.c.digest?.92:s.c.quake?1.1:W<600?1.05:1.24;
   ds.classList.remove('on');dsLinks.classList.remove('on');
   document.body.classList.add('brief');document.body.classList.toggle('digest',!!s.c.digest);
   if(B.dur>1200)SND.fx.slew();
@@ -1508,7 +1520,7 @@ const QUAKE=(()=>{
   function draw(t){
     if(!recent.length||SAT.on)return;const c=center();
     ctx.save();ctx.lineWidth=1;
-    for(const e of recent){const p=[e.lon,e.lat];if(d3.geoDistance(p,c)>1.45)continue;const xy=proj(p);if(!xy)continue;
+    for(const e of recent){const p=[e.lon,e.lat];if(vd(p,c)>1.45)continue;const xy=proj(p);if(!xy)continue;
       const age=(Date.now()-e.time)/864e5,r0=2+e.mag*1.6,ph=((t/1800)+e.lon*.01)%1;
       ctx.strokeStyle=`rgba(255,196,92,${(.75-age*.5)*(1-ph)})`;ctx.beginPath();ctx.arc(xy[0],xy[1],r0+ph*r0*2.2,0,7);ctx.stroke();
       ctx.fillStyle=`rgba(255,196,92,${.8-age*.5})`;ctx.fillRect(xy[0]-1.5,xy[1]-1.5,3,3);}
@@ -1549,7 +1561,7 @@ const DIGEST=(()=>{
   function draw(t){
     const s=B.slot;if(!s||!s.c.digest||B.phase!=='hold')return;const c=center();
     ctx.save();ctx.strokeStyle='#ffd58a';ctx.fillStyle='#ffd58a';ctx.font='16px "VT323",monospace';ctx.textBaseline='middle';
-    items.forEach((x,i)=>{if(d3.geoDistance(x.s.p,c)>1.5)return;const xy=proj(x.s.p);if(!xy)return;const r=10+3*Math.sin(t/300+i);
+    items.forEach((x,i)=>{if(vd(x.s.p,c)>1.5)return;const xy=proj(x.s.p);if(!xy)return;const r=10+3*Math.sin(t/300+i);
       ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(xy[0],xy[1],r,0,7);ctx.stroke();ctx.fillText(`#${i+1}`,xy[0]+r+4,xy[1]-r)});
     ctx.restore();
   }
