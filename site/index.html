@@ -42,7 +42,8 @@ body.calm #cv{cursor:none}
 .cur{display:inline-block;width:.6em;height:1em;background:var(--ph);vertical-align:-2px;margin-left:4px;animation:blink 1.1s steps(1) infinite;box-shadow:0 0 8px var(--ph)}
 @keyframes blink{50%{opacity:0}}
 </style>
-<header class="ui head">
+<header class="ui head" id="head">
+<style>/* タイトルと説明は表示しない（読み上げ用に残す） */#head{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}</style>
 <p class="sys" id="sysl">&gt; signal_room --live --sectors 90</p>
 <h1 id="ttlh">SIGNAL ROOM <span class="ttlsub">// <span id="ttl">WORLD SEARCH BRIEFING</span></span></h1>
 <style>#ttlh{letter-spacing:.04em}#ttlh .ttlsub{font-size:.46em;letter-spacing:.08em;opacity:.8;white-space:nowrap}@media(max-width:600px){#ttlh .ttlsub{display:block;font-size:.55em;margin-top:2px}}</style>
@@ -883,7 +884,8 @@ function ui(){
   const e=Math.floor((Date.now()-T0)/1000),p=n=>String(n).padStart(2,'0');
   const el=$('night');el.textContent='';
   const mk=(k,v)=>{const sp=document.createElement('span'),b=document.createElement('b');sp.style.whiteSpace='nowrap';b.textContent=v;sp.append(k,b);el.append(sp,'　')};
-  if(FEED==='parks'){mk('PARKS OPEN ',`${slots.filter(x=>x.w&&x.w.open).length}/${slots.length}`);mk('NEWS ',String(slots.reduce((n,x)=>n+((x.w&&x.w.n)?x.w.n.length:0),0)))}else if(FEED==='news'){mk('STORIES ',String(slots.length));mk('COUNTRIES ',String(new Set(slots.map(x=>x.c.code)).size))}else{mk('SECTORS ',`${nodes}/${C.length}`);mk('SIGNALS ',String(sig))}mk('BRIEFED ',String(intercept));mk('OP TIME ',`${p(Math.floor(e/3600))}:${p(Math.floor(e/60)%60)}:${p(e%60)}`);
+  if(FEED==='parks'){mk('PARKS OPEN ',`${slots.filter(x=>x.w&&x.w.open).length}/${slots.length}`);mk('NEWS ',String(slots.reduce((n,x)=>n+((x.w&&x.w.n)?x.w.n.length:0),0)))}else if(FEED==='news'){mk('STORIES ',String(slots.length));mk('COUNTRIES ',String(new Set(slots.map(x=>x.c.code)).size))}else{mk('SECTORS ',`${nodes}/${C.length}`);mk('SIGNALS ',String(sig))}{const m=live?Math.max(0,Math.round((Date.now()-updated)/6e4)):-1;const sp=document.createElement('span'),b=document.createElement('b');sp.style.whiteSpace='nowrap';b.textContent=m<0?'NO SIGNAL':m<60?`${m}m`:`${Math.floor(m/60)}h${p(m%60)}m`;if(m<0||m>=90){b.style.color='#ffc45c';sp.append('LAST RX ',b,' STALE')}else sp.append('LAST RX ',b);el.append(sp,'　')}
+  mk('BRIEFED ',String(intercept));mk('OP TIME ',`${p(Math.floor(e/3600))}:${p(Math.floor(e/60)%60)}:${p(e%60)}`);
 }
 
 function hitAt(x,y){for(let i=hits.length-1;i>=0;i--){const b=hits[i].b;if(x>=b[0]-4&&x<=b[2]+4&&y>=b[1]-4&&y<=b[3]+10)return hits[i].s}return null}
