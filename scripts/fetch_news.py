@@ -27,9 +27,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_trends as ft  # Wikipedia照会とNGワード読み込みを使い回す  # noqa: E402
 
 LASTUPDATE = "http://data.gdeltproject.org/gdeltv2/lastupdate.txt"
-MAX_STORIES = 48          # 表示する話題の最大数
-PER_COUNTRY = 4           # 1か国あたりの最大数（アメリカの地方ニュースだらけになるのを防ぐ）
-MIN_DOMAINS = 3           # 新しい話題として採用する最低の媒体数
+MAX_STORIES = 80          # 表示する話題の最大数
+PER_COUNTRY = 6           # 1か国あたりの最大数（アメリカの地方ニュースだらけになるのを防ぐ）
+MIN_DOMAINS = 2           # 新しい話題として採用する最低の媒体数
 DECAY = 0.94              # 1回（約10分）ごとの減衰。半減まで約2時間
 DROP_BELOW = 1.2
 KEEP_HOURS = 18

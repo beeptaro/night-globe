@@ -312,10 +312,26 @@ body.brief #rank{opacity:0!important;pointer-events:none}
 #rankSrc li{display:flex;justify-content:space-between;gap:6px;padding:1px 4px;font:14px/1.3 "VT323",monospace;color:var(--ink);break-inside:avoid;cursor:default;border:0}
 #rankSrc li b{font-weight:400;color:var(--dim)}
 @media(max-width:600px){#rank{left:12px;right:12px;width:auto;top:12px}#rank li:nth-child(n+6){display:none}}
+/* ニュースティッカー（国際ニュース版の画面下） */
+#ticker{position:fixed;z-index:4;left:0;right:0;bottom:0;height:calc(30px + env(safe-area-inset-bottom));display:none;overflow:hidden;background:rgba(var(--bgr),.9);border-top:1px solid var(--line);color:var(--ink);white-space:nowrap;transition:opacity .4s}
+:root.tickv #ticker{display:block}
+#ticker .lab{position:absolute;left:0;top:0;height:30px;z-index:2;padding:0 10px 0 12px;background:var(--ph);color:var(--bg);font:18px/30px "VT323",monospace;letter-spacing:.08em;box-shadow:8px 0 12px rgba(var(--bgr),.9)}
+#ticker .trk{display:inline-block;padding-left:100vw;font:15px/30px "DotGothic16","VT323",monospace;animation:tick var(--tdur,120s) linear infinite;will-change:transform}
+#ticker:hover .trk{animation-play-state:paused}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+#ticker .it{margin-right:56px;cursor:pointer}
+#ticker .it:hover{color:var(--hi)}
+#ticker .it b{font:400 16px/30px "VT323",monospace;letter-spacing:.06em;color:var(--ph);margin-right:8px}
+#ticker .it i{font-style:normal;color:var(--dim);margin-right:8px}
+body.brief #ticker{opacity:.5}
+:root.tickv .foot{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 30px)}
+:root.tickv #sub{bottom:calc(clamp(110px,15vh,160px) + 26px)}
+@media (prefers-reduced-motion:reduce){#ticker{overflow-x:auto}#ticker .trk{padding-left:120px}}
 </style>
 <div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
 <div id="sub" role="status"></div>
+<div id="ticker" aria-label="ニュース見出し"><span class="lab">NEWS</span><span class="trk" id="tickTrk"></span></div>
 <div id="readout" aria-hidden="true"></div>
 <div id="boot" aria-hidden="true"><pre id="bootTxt"></pre><p>CLICK TO SKIP</p></div>
 
@@ -829,7 +845,7 @@ function drawWords(t,dt){
     const xy=proj(s.p);
     ctx.font=FONT(fs);
     const tw=ctx.measureText(s.w.t).width;
-    items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-4,xy[1]-fs*1.25,xy[0]+tw/2+4,xy[1]-fs*.1]});
+    items.push({s,x:xy[0],y:xy[1],fs,tw,n,m,cosA,pz,box:[xy[0]-tw/2-4,xy[1]-fs*(s.c.news&&fs>=15?1.25+.9:1.25),xy[0]+tw/2+4,xy[1]-fs*.1]});
   }
   /* ブリーフィング中は、対象以外のワードを隠す（GLOBAL ブリーフィングでは全部隠して各国の強さを見せる） */
   if(B.phase!=='idle'&&B.slot){const keep=B.slot.c.special?null:B.slot;
@@ -851,7 +867,7 @@ function drawWords(t,dt){
     const mk=2+1.5*it.m;
     ctx.globalAlpha=a*(.35+.65*n);
     ctx.fillStyle=lit?P('ink'):P('dim');
-    ctx.fillRect(it.x-mk/2,it.y-mk/2,mk,mk);
+    if(it.s.c.news)newsMark(it,a,t);else ctx.fillRect(it.x-mk/2,it.y-mk/2,mk,mk);
     if(it.s.pulse>0){
       const r=(1-it.s.pulse)*fs*2.2+5,k=Math.min(8,r*.45);
       ctx.globalAlpha=a*it.s.pulse;ctx.strokeStyle=P('hi');ctx.lineWidth=1.2;ctx.beginPath();
@@ -869,11 +885,26 @@ function drawWords(t,dt){
     ctx.fillText(it.s.w.t,tx,ty);
     if(it.pz>0&&blinkOn){ctx.fillRect(tx+it.tw/2+3,ty-fs*.62,fs*.42,fs*.68)}
     ctx.shadowBlur=0;
+    if(it.s.c.news&&it.fs>=15){ctx.font='13px "VT323",monospace';ctx.fillStyle=P('ph');ctx.globalAlpha=a*.75;ctx.fillText(`${CATC[it.s.w.cat]||'NEWS'} · ${it.s.w.d} SRC`,tx,ty-fs*.95)}
     if(it.s.w.g&&it.s.w.g.n>=2){ctx.font='13px "VT323",monospace';ctx.fillStyle='#ffc45c';ctx.globalAlpha=a*.9;ctx.fillText(`◆ GLOBAL ×${it.s.w.g.n}`,tx,ty+fs*.1+12)}
     hits.push({b:[tx-it.tw/2-4,it.box[1],tx+it.tw/2+4,it.box[3]],s:it.s});
   }
   ctx.globalAlpha=1;ctx.shadowBlur=0;
   for(const s of slots)if(s.pulse>0)s.pulse=Math.max(0,s.pulse-dt/2.6);
+}
+/* 国際ニュースの印：分類で形を変え、報道の多さで大きさと脈の強さを変える */
+function newsMark(it,a,t){
+  const x=it.x,y=it.y,d=it.s.w.d||1,z=3+Math.min(5,Math.sqrt(d)*1.1),cat=it.s.w.cat;
+  ctx.save();ctx.strokeStyle=P('hi');ctx.fillStyle=P('ink');ctx.lineWidth=1.4;ctx.globalAlpha=a*.95;ctx.beginPath();
+  if(cat==='conflict'||cat==='tension'){ctx.moveTo(x-z,y-z);ctx.lineTo(x+z,y+z);ctx.moveTo(x+z,y-z);ctx.lineTo(x-z,y+z);ctx.stroke()}          /* ✕ */
+  else if(cat==='disaster'){ctx.moveTo(x,y-z*1.15);ctx.lineTo(x+z,y+z*.75);ctx.lineTo(x-z,y+z*.75);ctx.closePath();ctx.stroke()}               /* △ */
+  else if(cat==='protest'||cat==='crime'){ctx.arc(x,y,z*.85,0,7);ctx.stroke();ctx.fillRect(x-1,y-1,2,2)}                                         /* ◎ */
+  else if(cat==='economy'||cat==='science'){ctx.moveTo(x,y-z);ctx.lineTo(x+z,y);ctx.lineTo(x,y+z);ctx.lineTo(x-z,y);ctx.closePath();ctx.stroke()} /* ◇ */
+  else if(cat==='health'||cat==='aid'){ctx.moveTo(x-z,y);ctx.lineTo(x+z,y);ctx.moveTo(x,y-z);ctx.lineTo(x,y+z);ctx.stroke()}                      /* ＋ */
+  else{ctx.strokeRect(x-z*.75,y-z*.75,z*1.5,z*1.5)}                                                                                                 /* □ */
+  if(!reduce){const per=2600-Math.min(1400,d*90),ph=((t+((x*7+y*13)%per))%per)/per;
+    ctx.globalAlpha=a*(1-ph)*Math.min(.7,.2+d*.05);ctx.lineWidth=1;ctx.strokeStyle=P('ph');ctx.beginPath();ctx.arc(x,y,z+ph*(8+Math.min(26,d*2.2)),0,7);ctx.stroke()}
+  ctx.restore();
 }
 let nextPulse=performance.now()+2500;
 function maybePulse(t){
@@ -1465,7 +1496,17 @@ async function loadTrends(){
 }
 const regionJa=(()=>{try{const dn=new Intl.DisplayNames(['ja'],{type:'region'});return iso=>{try{return dn.of(iso)}catch(e){return null}}}catch(e){return()=>null}})();
 const SENS=new Set(['conflict','disaster','crime']);
+/* ニュースティッカー：報道の多い順に見出しを流す。クリックでその出来事の詳細 */
+const CATC={conflict:'CONFLICT',tension:'TENSION',protest:'PROTEST',disaster:'DISASTER',crime:'CRIME',politics:'POLITICS',aid:'AID',economy:'ECONOMY',health:'HEALTH',science:'SCI/TECH',culture:'CULTURE',other:'NEWS'};
+function buildTicker(){
+  const on=FEED==='news';document.documentElement.classList.toggle('tickv',on);if(!on)return;
+  const trk=$('tickTrk');const list=slots.filter(x=>x.w&&x.c.news).sort((a,b)=>b.w.v-a.w.v).slice(0,30);
+  trk.innerHTML=list.map(x=>`<span class="it" data-k="${slots.indexOf(x)}"><b>[${CATC[x.w.cat]||'NEWS'}]</b><i>${esc(x.w.t)}</i>${esc(hd(x.w))}</span>`).join('');
+  requestAnimationFrame(()=>trk.style.setProperty('--tdur',Math.max(40,Math.round(trk.scrollWidth/70))+'s'));
+}
+$('tickTrk').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const s=slots[+it.dataset.k];if(s&&s.w){wake();startBrief(s,true)}});
 function renderNewsList(){
+  buildTicker();
   const by={};for(const s of slots)(by[s.w.cat]||(by[s.w.cat]=[])).push(s);
   $('list').innerHTML=Object.keys(CATN).filter(k=>by[k]).map(k=>`<div class="row"><b>${esc(CATN[k])}</b><span>${by[k].map(s=>`${esc(s.w.t)}：${esc(hd(s.w))} <i>${s.w.d}${J('媒体',' outlets')}</i>`).join('<br>')}</span></div>`).join('')||'<p class="note">まだ受信していません。</p>';
 }
