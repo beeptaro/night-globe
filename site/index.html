@@ -234,9 +234,9 @@ body.brief .head{opacity:.35}
 @keyframes kb2{from{transform:scale(1.09) translate(1.5%,1%)}to{transform:scale(1)}}
 #satTiles img{position:absolute;max-width:none;image-rendering:pixelated}
 #satCv{position:absolute;inset:0;width:100%;height:100%}
-#tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(214,160,60,.88);color:#1a1205;font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid #ffd58a;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#tag{position:absolute;display:none;min-width:15em;padding:7px 12px 8px;background:rgba(var(--bgr),.86);color:var(--hi);font:17px/1.35 "VT323",monospace;white-space:pre;border:1px solid rgba(var(--phr),.75);border-left:4px solid var(--ph);box-shadow:0 0 0 2px rgba(0,0,0,.35),0 0 18px rgba(var(--phr),.18);text-shadow:0 0 4px rgba(var(--phr),.35)}
 #tag.on{display:block}
-#tag::before{content:"";position:absolute;left:-16px;bottom:10px;border:8px solid transparent;border-right-color:rgba(214,160,60,.88)}
+#tag::before{content:"";position:absolute;left:-19px;bottom:10px;border:8px solid transparent;border-right-color:var(--ph)}
 body.satv #recon,body.digest #recon{display:none}
 /* 画面焼け対策：固定表示を数分ごとに数ピクセルずらす */
 .head,.foot,#dossier,#satCredit{translate:var(--sx,0px) var(--sy,0px);transition:translate 2s ease}
@@ -547,8 +547,9 @@ function drawGrid(cx,cy){
   for(let y=y0;y<=H;y+=st){ctx.moveTo(0,px(y));ctx.lineTo(W,px(y))}
   ctx.stroke();
   ctx.strokeStyle=P('ph',.26);ctx.beginPath();
-  for(let x=x0;x<=W;x+=st)for(let y=y0;y<=H;y+=st){if(Math.abs(x-cx)<1||Math.abs(y-cy)<1)continue;ctx.moveTo(px(x)-4,px(y));ctx.lineTo(px(x)+5,px(y));ctx.moveTo(px(x),px(y)-4);ctx.lineTo(px(x),px(y)+5)}
+  for(let x=x0;x<=W;x+=st)for(let y=y0;y<=H;y+=st){if(!FLAT&&(Math.abs(x-cx)<1||Math.abs(y-cy)<1))continue;ctx.moveTo(px(x)-4,px(y));ctx.lineTo(px(x)+5,px(y));ctx.moveTo(px(x),px(y)-4);ctx.lineTo(px(x),px(y)+5)}
   ctx.stroke();
+  if(FLAT){ctx.restore();return}
   ctx.strokeStyle=P('ph',.2);ctx.shadowColor=P('ph',.5);ctx.shadowBlur=4;ctx.beginPath();
   ctx.moveTo(0,px(cy));ctx.lineTo(W,px(cy));ctx.moveTo(px(cx),0);ctx.lineTo(px(cx),H);ctx.stroke();ctx.shadowBlur=0;
   ctx.strokeStyle=P('ph',.32);ctx.beginPath();const tk=st/4;
@@ -1680,7 +1681,7 @@ const SAT=(()=>{
     cx.fillText(cur.place,tx+22,ty+20);
     /* 画面の枠と社章風ロゴ */
     cx.globalAlpha=.8;cx.strokeStyle=P('ph',.45);cx.strokeRect(14.5,14.5,W-29,H-29);
-    cx.fillStyle='#ff4fd0';cx.fillRect(28,28,18,18);cx.fillStyle=P('hi',.85);cx.font='18px "VT323",monospace';cx.fillText('SIGNAL ROOM // SATCAM',54,30);
+
     cx.globalAlpha=1;
     /* 琥珀色の情報札 */
     if(e>1.6&&!tag.classList.contains('on')){tag.classList.add('on')}
