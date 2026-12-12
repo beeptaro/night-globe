@@ -527,8 +527,13 @@ function size(){
   cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   R=W<600?Math.min(W*.43,H*.34):Math.min(W*.36,H*.42);
   ORTHO.translate([W/2,W<600?H*.5:H*.52]);
-  const fit=d3.geoEqualEarth().fitExtent(W<600?[[W*.02,H*.3],[W*.98,H*.7]]:[[W*.05,H*.19],[W*.95,H*.83]],{type:'Sphere'});
-  FS=fit.scale();FLATP.translate(fit.translate());
+  if(W<600){const fit=d3.geoEqualEarth().fitExtent([[W*.02,H*.3],[W*.98,H*.7]],{type:'Sphere'});FS=fit.scale();FLATP.translate(fit.translate())}
+  else{ /* 画面いっぱい：北緯62°の幅が画面幅を覆う大きさにして、両端と極地方は画面の外へ */
+    const u=d3.geoEqualEarth().scale(1).translate([0,0]);
+    FS=(W/2+8)/u([180,62])[0];
+    const top=u([0,78])[1]*FS,bot=u([0,-58])[1]*FS;FS*=Math.max(1,(H+16)/(bot-top));
+    FLATP.translate([W/2,H/2-u([0,10])[1]*FS]);
+  }
 }
 addEventListener('resize',size);size();
 
@@ -655,6 +660,7 @@ const CFG=(()=>{
 })();
 
 function drawGlobe(){
+  if(FLAT)return drawFlat();
   ctx.beginPath();path({type:'Sphere'});ctx.fillStyle=P('bg2');ctx.fill();
   ctx.beginPath();path(d3.geoCircle().center(S).radius(90)());ctx.fillStyle=P('ph',.045);ctx.fill();
   ctx.beginPath();path(grat);ctx.strokeStyle=P('ph',.13);ctx.lineWidth=.5;ctx.stroke();
@@ -665,6 +671,11 @@ function drawGlobe(){
   ctx.setLineDash([3,5]);ctx.beginPath();path(d3.geoCircle().center(A).radius(90)());ctx.strokeStyle=P('hi',.5);ctx.lineWidth=1;ctx.stroke();ctx.setLineDash([]);
   ctx.save();ctx.shadowColor=P('ph',.8);ctx.shadowBlur=10;
   ctx.beginPath();path({type:'Sphere'});ctx.strokeStyle=P('hi',.75);ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
+}
+/* 平面地図：球の輪郭・経緯線・夜の境目の点線は描かず、陸地と夜の影だけ */
+function drawFlat(){
+  if(land){ctx.beginPath();path(land);ctx.fillStyle=P('ph',.07);ctx.fill();ctx.strokeStyle=P('hi',.55);ctx.lineWidth=.8;ctx.stroke()}
+  ctx.beginPath();path(d3.geoCircle().center(anti()).radius(90)());ctx.fillStyle=P('bg',.34);ctx.fill();
 }
 const center=()=>[-rot[0],-rot[1]];
 
