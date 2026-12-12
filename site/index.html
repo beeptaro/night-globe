@@ -1002,7 +1002,8 @@ const CLANG={JP:'ja',KR:'ko',TW:'zh-Hant',TH:'th',VN:'vi',ID:'id',EG:'ar',SA:'ar
 const langOf=(c,text)=>{if(c.code==='IN'){if(/[ऀ-ॿ]/.test(text))return'hi';if(/[஀-௿]/.test(text))return'ta';return'en'}if(/^[\x00-\x7F]+$/.test(text)&&!CLANG[c.code])return'en';return CLANG[c.code]||'en'};
 async function prepTrans(s){
   const w=s.w,c=s.c,o={};
-  if(c.news||c.park)return o;
+  if(c.news){if(TR.target==='ja'&&!w.hj&&w.head)o.head=await TR.tr(w.head,'en').catch(()=>null);return o}
+  if(c.park)return o;
   const jobs=[];
   if(/[^\u0000-\u024F\s]/.test(w.t))jobs.push(TR.tr(w.t,langOf(c,w.t)).then(r=>o.subject=r));
   if(w.p&&w.p.l&&w.p.l!==TR.target){jobs.push(TR.tr(firstSentence(w.p.x,140),w.p.l).then(r=>o.sum=r));jobs.push(TR.tr(w.p.x,w.p.l).then(r=>o.prof=r))}
@@ -1035,11 +1036,14 @@ const regionEn=cc=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(
 /* パーク名の英語表記（データに en がまだない間の控え） */
 const PARK_EN={6:'Magic Kingdom',5:'EPCOT',7:"Disney's Hollywood Studios",8:"Disney's Animal Kingdom",16:'Disneyland',17:'Disney California Adventure',4:'Disneyland Park (Paris)',28:'Disney Adventure World',274:'Tokyo Disneyland',275:'Tokyo DisneySea',31:'Hong Kong Disneyland',30:'Shanghai Disneyland',65:'Universal Studios Florida',64:'Universal Islands of Adventure',67:'Universal Volcano Bay',334:'Universal Epic Universe',66:'Universal Studios Hollywood',284:'Universal Studios Japan',328:'Universal Studios Beijing'};
 const RESORT_EN={WDW:'Walt Disney World Resort',DLR:'Disneyland Resort',DLP:'Disneyland Paris',TDR:'Tokyo Disney Resort',HKDL:'Hong Kong Disneyland Resort',SHDR:'Shanghai Disney Resort',UOR:'Universal Orlando Resort',USH:'Universal Studios Hollywood',USJ:'Universal Studios Japan',UBR:'Universal Beijing Resort'};
+/* ニュース見出しの表示：日本語表示なら訳（サーバーで訳した分 → 端末内翻訳）、なければ原文 */
+function hd(w,s){if(LANG!=='ja')return w.head;const T=(s&&B.slot===s&&B.trans)||{};return w.hj||T.head||w.head}
 function newsRows(s,full){
   const w=s.w,c=s.c,bars=Math.max(1,Math.round(mag(w)*10));
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=J(mn<60?`${mn}分前から報道`:`${Math.floor(mn/60)}時間${mn%60?mn%60+'分':''}前から報道`,mn<60?`reported ${mn} min ago`:`reported ${Math.floor(mn/60)}h ${mn%60}m ago`)}
   const rows=[
-    ['SUBJECT',w.head,'hl'+(w.sens?' sens':'')],
+    ['SUBJECT',hd(w,s),'hl'+(w.sens?' sens':'')],
+    ...(hd(w,s)!==w.head?[['ORIGINAL',`${w.head}${w.n[0]&&w.n[0].src?`／${w.n[0].src}`:''}${w.hj?'':'\n［自動翻訳］'}`,'prof']]:[]),
     ['LOCATION',`${w.t}, ${cN(c)}`],
     ['CATEGORY',LANG==='en'?(CATE[w.cat]||CATE.other):(CATN[w.cat]||CATN.other)],
     ['COVERAGE',`${'▮'.repeat(bars)}${'▯'.repeat(10-bars)} ${w.d}${J('媒体',' outlets')}${ago?'\n'+ago:''}`],
@@ -1159,7 +1163,7 @@ function narration(s){
   const w=s.w,c=s.c,T=(B.slot===s&&B.trans)||{},pl=B.place||{name:c.name};
   const wx=WX.get(s.p),wj=wx?J(`現地は${wx.ja}、${Math.round(wx.t)}℃。`,` ${wx.en.toLowerCase()}, ${Math.round(wx.t)}°C.`):'';
   if(c.park){const top=w.waits&&w.waits[0];return w.open?J(`${w.t}、現在運営中。${wj}${top?`最長待ちは${top.name}の${top.min}分。`:''}`,`${w.t} is open.${wj}${top?` Longest wait: ${top.name}, ${top.min} min.`:''}`):J(`${w.t}は現在閉園中。${wj}`,`${w.t} is closed.${wj}`)}
-  if(c.news){const h=w.head.length>70?w.head.slice(0,69)+'…':w.head;return J(`${w.t}（${cN(c)}）より報告。${h}`,`Report from ${w.t}, ${cN(c)}. ${h}`)}
+  if(c.news){const h0=hd(w,s),h=h0.length>70?h0.slice(0,69)+'…':h0;return J(`${w.t}（${cN(c)}）：${h}`,`Report from ${w.t}, ${cN(c)}. ${h}`)}
   let ago='';if(w.s){const mn=Math.max(1,Math.round((Date.now()-Date.parse(w.s))/6e4));ago=mn<60?`${mn}分前`:`${Math.floor(mn/60)}時間前`}
   const subj=w.t+(T.subject?`（${T.subject}）`:'');
   const why=reasonOf(s),cut=t=>t.length>70?t.slice(0,69)+'…':t;
@@ -1447,7 +1451,7 @@ const regionJa=(()=>{try{const dn=new Intl.DisplayNames(['ja'],{type:'region'});
 const SENS=new Set(['conflict','disaster','crime']);
 function renderNewsList(){
   const by={};for(const s of slots)(by[s.w.cat]||(by[s.w.cat]=[])).push(s);
-  $('list').innerHTML=Object.keys(CATN).filter(k=>by[k]).map(k=>`<div class="row"><b>${esc(CATN[k])}</b><span>${by[k].map(s=>`${esc(s.w.t)}：${esc(s.w.head)} <i>${s.w.d}媒体</i>`).join('<br>')}</span></div>`).join('')||'<p class="note">まだ受信していません。</p>';
+  $('list').innerHTML=Object.keys(CATN).filter(k=>by[k]).map(k=>`<div class="row"><b>${esc(CATN[k])}</b><span>${by[k].map(s=>`${esc(s.w.t)}：${esc(hd(s.w))} <i>${s.w.d}${J('媒体',' outlets')}</i>`).join('<br>')}</span></div>`).join('')||'<p class="note">まだ受信していません。</p>';
 }
 async function loadNews(){
   try{
@@ -1464,7 +1468,7 @@ async function loadNews(){
       const c={code:iso||'XX',name:String(x.cname||'').slice(0,40)||regionEn(iso)||regionJa(iso),tz:null,a:[[lon,lat]],w:[],news:true};
       const news=[{t:String(x.t).slice(0,180),u:x.u,src:String(x.src||'').slice(0,60)},...(Array.isArray(x.more)?x.more:[])].filter(n=>n&&typeof n.t==='string'&&okUrl(n.u)).slice(0,4).map(n=>({t:String(n.t).slice(0,180),u:n.u,src:String(n.src||'').slice(0,60),sn:''}));
       const cat=CATN[x.cat]?x.cat:'other';
-      const w={t:label||'?',head:String(x.t).slice(0,180),v:Math.max(100,Math.min(5000,Math.round((+x.score||1)*80))),s:typeof x.first==='string'?x.first:null,n:news,p:prof,cat,sens:SENS.has(cat)||!!x.ng,d:Math.max(1,+x.d||1)};
+      const w={t:label||'?',head:String(x.t).slice(0,180),hj:typeof x.ja==='string'?x.ja.slice(0,200):'',v:Math.max(100,Math.min(5000,Math.round((+x.score||1)*80))),s:typeof x.first==='string'?x.first:null,n:news,p:prof,cat,sens:SENS.has(cat)||!!x.ng,d:Math.max(1,+x.d||1)};
       c.w=[w];
       const old=slots.find(o=>o.c.code===c.code&&o.w&&o.w.t===w.t);
       next.push({c,p:[lon,lat],w,al:old?old.al:0,vis:1,out:false,swap:Infinity,pulse:0});
@@ -1697,7 +1701,7 @@ const DIGEST=(()=>{
   function build(){
     const now=Date.now(),list=[];
     if(FEED==='parks'){for(const x of slots)if(x.w&&x.w.open&&x.w.waits&&x.w.waits[0])list.push({s:x,a:x.w.t,b:`${x.w.waits[0].name} ${x.w.waits[0].min}${J('分',' min')}`,v:x.w.waits[0].min})}
-    else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:x.w.head||x.w.t,b:`${cN(x.c)}${J('・',' · ')}${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
+    else if(FEED==='news'){for(const x of slots)if(x.w)list.push({s:x,a:hd(x.w)||x.w.t,b:`${cN(x.c)}${J('・',' · ')}${x.w.t}`,v:(x.w.d||0)+(x.w.score||0)})}
     else{for(const x of slots)for(const w of [x.w].filter(Boolean)){const age=w.s?(now-Date.parse(w.s))/6e4:999;list.push({s:x,a:w.t,b:w.g&&w.g.n>=2?J(`${w.g.n}か国で同時上昇（${gNames(w.g).slice(0,4).join('・')}${w.g.n>4?'ほか':''}）`,`rising in ${w.g.n} countries (${gNames(w.g).slice(0,4).join(', ')}${w.g.n>4?' …':''})`):`${cN(x.c)}${age<=60?J(`・${Math.max(1,Math.round(age))}分前から`,` · last ${Math.max(1,Math.round(age))} min`):''}`,v:w.v*(age<=60?3:1)*(w.g?1+w.g.n:1)})}}
     list.sort((p,q)=>q.v-p.v);const seen=new Set();return list.filter(x=>{const k=String(x.a).toLowerCase();if(seen.has(k))return false;seen.add(k);return true}).slice(0,5);
   }

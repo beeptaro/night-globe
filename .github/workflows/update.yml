@@ -38,8 +38,10 @@ jobs:
       - name: 急上昇ワードを取得
         run: python scripts/fetch_trends.py --out site/trends.json --previous prev.json
 
-      - name: 国際ニュースを取得（GDELT）
+      - name: 国際ニュースを取得（GDELT）＋見出しの日本語訳（MyMemory）
         continue-on-error: true
+        env:
+          MYMEMORY_EMAIL: ${{ secrets.MYMEMORY_EMAIL }}
         run: |
           url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/news.json"
           curl -fsSL --max-time 20 "$url" -o prev_news.json || echo '{}' > prev_news.json

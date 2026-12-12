@@ -152,13 +152,32 @@ def category(themes):
     return hits.most_common(1)[0][0]
 
 
+HEAD_TAGS = re.compile(r"^(?:(?:breaking(?: news)?|update[d]?|watch|video|live(?: updates?)?|exclusive|opinion|analysis|explainer|editorial|photos?|listen|podcast|just in)\s*[:|\-–—]\s*)+", re.I)
+TAIL_TAGS = re.compile(r"\s*[\(\[](?:video|photos?|watch|live|updated?|opinion|analysis)[\)\]]\s*$", re.I)
+
+
+def clean_title(t):
+    """見出しを読みやすく：媒体名・「BREAKING:」などの飾り・末尾の「…」を落とし、全部大文字なら普通の書き方に"""
+    t = html.unescape(html.unescape(t or "")).replace("\u00a0", " ")
+    t = re.sub(r"\s+", " ", t).strip()
+    for _ in range(2):
+        t = re.sub(r"\s+[|\-–—:]{1,2}\s+[^|\-–—:]{2,40}$", "", t)   # 末尾の「 - BBC News」「 | Reuters」
+        t = re.sub(r"^[^|\-–—:]{2,30}\s+[|]\s+", "", t)               # 先頭の「Reuters | 」
+    t = HEAD_TAGS.sub("", t)
+    t = TAIL_TAGS.sub("", t)
+    t = re.sub(r"\s*(?:\.\.\.|…)\s*$", "", t).strip(" -|–—:")
+    letters = re.sub(r"[^A-Za-z]", "", t)
+    if len(letters) > 12 and letters.upper() == letters:   # 全部大文字の見出し
+        t = t.lower()
+        t = t[:1].upper() + t[1:]
+    return t[:180]
+
+
 def page_title(extras):
     m = re.search(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>", extras or "", re.S)
     if not m:
         return ""
-    t = html.unescape(m.group(1)).strip()
-    t = re.sub(r"\s+[|\-–—]\s+[^|\-–—]{2,40}$", "", t)   # 「 - BBC News」などの媒体名を削る
-    return re.sub(r"\s+", " ", t)[:180]
+    return clean_title(m.group(1))
 
 
 def tokens(t):
@@ -245,6 +264,8 @@ def merge(prev, fresh, now):
         old = stories.get(f["k"])
         if old:
             keep = {k: old[k] for k in ("first", "p") if k in old}
+            if old.get("ja") and old.get("t") == f["t"]:
+                keep["ja"] = old["ja"]                     # 見出しが同じなら訳を使い回す
             sc = old["score"] + f["n"]
             f.update(keep)
             f["score"] = sc
@@ -269,6 +290,49 @@ def merge(prev, fresh, now):
     for s in out:
         s["score"] = round(s["score"], 2)
     return out
+
+
+# ---------- 見出しの日本語訳（MyMemory 翻訳API・無料枠） ----------
+# 匿名だと1日およそ5,000字、連絡先メール（環境変数 MYMEMORY_EMAIL）を付けると約50,000字まで。
+# 1日の使用量を news.json に記録して、枠を越えないように新しい見出しから順に訳す。
+MM_URL = "https://api.mymemory.translated.net/get"
+
+
+def translate_heads(stories, usage, today):
+    import os
+    import urllib.parse
+    email = os.environ.get("MYMEMORY_EMAIL", "").strip()
+    budget = 45000 if email else 4500
+    if usage.get("day") != today:
+        usage.clear()
+        usage.update({"day": today, "chars": 0})
+    todo = [s for s in stories if not s.get("ja") and s.get("t")]
+    todo.sort(key=lambda s: -s.get("score", 0))
+    done = 0
+    for s in todo:
+        text = s["t"]
+        if usage["chars"] + len(text) > budget:
+            print(f"translate: 本日の上限に近いので残り{len(todo) - done}件は次の日に（{usage['chars']}字使用）")
+            break
+        q = {"q": text, "langpair": "en|ja"}
+        if email:
+            q["de"] = email
+        try:
+            raw = http_bytes(MM_URL + "?" + urllib.parse.urlencode(q), timeout=20)
+            d = json.loads(raw.decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[translate] {e}", file=sys.stderr)
+            break
+        usage["chars"] += len(text)
+        if d.get("quotaFinished") or str(d.get("responseStatus")) not in ("200",):
+            print(f"[translate] 停止: {d.get('responseDetails')}", file=sys.stderr)
+            break
+        ja = html.unescape(str((d.get("responseData") or {}).get("translatedText") or "")).strip()
+        if ja and "MYMEMORY" not in ja.upper() and re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", ja):
+            s["ja"] = ja[:200]
+            done += 1
+        time.sleep(.4)
+    print(f"translate: 新規 {done}件（本日 {usage['chars']}字 / 上限 {budget}字）")
 
 
 def add_place_profiles(stories):
@@ -296,14 +360,22 @@ def main():
     ap.add_argument("--events", help="テスト用: ローカルのEventsファイル")
     ap.add_argument("--gkg", help="テスト用: ローカルのGKGファイル（.csv か .zip）")
     ap.add_argument("--no-wiki", action="store_true")
+    ap.add_argument("--no-translate", action="store_true")
     a = ap.parse_args()
 
-    prev = []
+    prev, usage = [], {}
     if a.previous and Path(a.previous).exists():
         try:
-            prev = json.loads(Path(a.previous).read_text(encoding="utf-8")).get("stories", [])
+            pj = json.loads(Path(a.previous).read_text(encoding="utf-8"))
+            prev, usage = pj.get("stories", []), dict(pj.get("tr") or {})
         except (ValueError, OSError):
             prev = []
+    for s in prev:                                      # 前回分の見出しも新しい整え方で
+        if s.get("t"):
+            ct = clean_title(s["t"])
+            if ct != s["t"]:
+                s["t"] = ct
+                s.pop("ja", None)
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     fresh = []
@@ -324,7 +396,12 @@ def main():
         sys.exit(1)
     if not a.no_wiki:
         add_place_profiles(stories)
-    data = {"updated": now, "source": "The GDELT Project", "stories": stories}
+    if not a.no_translate:
+        try:
+            translate_heads(stories, usage, now[:10])
+        except Exception as e:  # noqa: BLE001
+            print(f"[translate] {e}", file=sys.stderr)
+    data = {"updated": now, "source": "The GDELT Project", "tr": usage, "stories": stories}
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"ok: {len(stories)}件 → {a.out}")
