@@ -27,11 +27,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch_trends as ft  # Wikipedia照会とNGワード読み込みを使い回す  # noqa: E402
 
 LASTUPDATE = "http://data.gdeltproject.org/gdeltv2/lastupdate.txt"
-MAX_STORIES = 80          # 表示する話題の最大数
+MAX_STORIES = 110         # 表示する話題の最大数（ジャンル枠＋全体）
+GENRE_QUOTA = 14          # ジャンルごとに確保する件数
 PER_COUNTRY = 6           # 1か国あたりの最大数（アメリカの地方ニュースだらけになるのを防ぐ）
 MIN_DOMAINS = 2           # 新しい話題として採用する最低の媒体数
 DECAY = 0.94              # 1回（約10分）ごとの減衰。半減まで約2時間
-DROP_BELOW = 1.2
+DROP_BELOW = 0.8
 KEEP_HOURS = 18
 WIKI_BUDGET = 40
 
@@ -76,6 +77,45 @@ ROOT2CAT = {
     "11": "tension", "12": "tension", "13": "tension", "14": "protest", "15": "tension",
     "16": "tension", "17": "tension", "18": "conflict", "19": "conflict", "20": "conflict",
 }
+
+# ---------- ジャンル（画面左上のタブ） ----------
+# finance 金融・経済 / health 医学・健康 / science 科学・技術 / politics 政治 / ent エンタメ / nature 自然
+GENRES = ("finance", "health", "science", "politics", "ent", "nature")
+CAT2GENRE = {"economy": "finance", "health": "health", "science": "science", "politics": "politics",
+             "tension": "politics", "protest": "politics", "culture": "ent", "disaster": "nature"}
+# 記事のテーマ（GKG V1THEMES の接頭辞）から直接ジャンルを拾う。出来事データには出にくい話題（医学・科学・エンタメ・自然）用
+GENRE_THEMES = {
+    "finance": ("ECON_", "EPU_ECONOMY", "EPU_POLICY_MONETARY", "WB_1104", "WB_318_FINANCIAL", "WB_1920_FINANCIAL", "TAX_FNCACT_INVESTOR", "TAX_FNCACT_BANKER", "TAX_FNCACT_ECONOMIST"),
+    "health": ("HEALTH_", "MEDICAL", "TAX_DISEASE", "WB_1406", "WB_621_HEALTH", "MEDICINE", "VACCIN", "TAX_FNCACT_DOCTOR", "TAX_FNCACT_NURSE", "TAX_FNCACT_PATIENT"),
+    "science": ("SCIENCE", "SOC_INNOVATION", "WB_133_INFORMATION", "WB_376_INNOVATION", "TECH_", "SPACE", "TAX_FNCACT_SCIENTIST", "TAX_FNCACT_RESEARCHER", "TAX_FNCACT_ASTRONAUT", "TAX_FNCACT_ENGINEER"),
+    "ent": ("SPORT", "ARTS", "MEDIA_MSM", "ENTERTAINMENT", "MOVIE", "FILM", "MUSIC", "FESTIVAL", "CELEBRITY", "TOURISM", "TAX_FNCACT_ACTOR", "TAX_FNCACT_ACTRESS", "TAX_FNCACT_SINGER", "TAX_FNCACT_MUSICIAN", "TAX_FNCACT_ARTIST", "TAX_FNCACT_ATHLETE", "TAX_FNCACT_FOOTBALLER", "TAX_FNCACT_COACH"),
+    "nature": ("NATURAL_DISASTER", "ENV_", "WB_567_CLIMATE", "WB_1786_ENVIRONMENT", "TAX_WORLDMAMMALS", "TAX_WORLDBIRDS", "TAX_WORLDREPTILES", "TAX_WORLDFISH", "WEATHER", "DROUGHT", "WILDLIFE", "FOREST", "EARTHQUAKE", "VOLCANO"),
+}
+HARD_THEMES = ("ARMEDCONFLICT", "MILITARY", "KILL", "TERROR", "CRIME", "ARREST", "SHOOTING", "WB_2433", "WB_2432", "INSURGENCY")
+
+
+def article_genre(themes):
+    """記事のテーマから一番強いジャンルを1つ（はっきりしなければ None）"""
+    hits = Counter()
+    hard = 0
+    for th in themes.split(";"):
+        if not th:
+            continue
+        if th.startswith(HARD_THEMES):
+            hard += 1
+        for g, pre in GENRE_THEMES.items():
+            if th.startswith(pre):
+                hits[g] += 1
+    if not hits:
+        return None
+    (g, n), *rest = hits.most_common(2) + [(None, 0)]
+    second = rest[0][1] if rest else 0
+    if n < 2 or n < second * 1.5:
+        return None
+    if hard >= 3 and g != "nature":      # 事件・紛争が主題の記事はジャンル枠に入れない
+        return None
+    return g
+
 
 STOP = set("the a an of to in on for and or at by with from as is are was be after over amid new says say said will its it his her their this that".split())
 
@@ -246,9 +286,65 @@ def build_clusters(event_rows, gkg_rows, ng):
             "k": fid, "t": rep["title"], "u": rep["url"], "src": rep["dom"],
             "cat": cat, "n": round(weight, 1), "d": len(doms), "more": others,
             "place": rep["name"], "cname": rep["cname"], "iso": FIPS2ISO.get(rep["fips"], rep["fips"]),
-            "lat": rep["lat"], "lon": rep["lon"],
+            "lat": rep["lat"], "lon": rep["lon"], "g": CAT2GENRE.get(cat, ""),
             "ng": bool(ng and ng.search(rep["title"].lower())),
         })
+    return out
+
+
+GENRE2CAT = {"finance": "economy", "health": "health", "science": "science", "ent": "culture", "nature": "disaster", "politics": "politics"}
+
+
+def build_genre_clusters(gkg_rows, ng):
+    """記事データから、医学・科学・エンタメ・自然・金融の話題を直接集める（記事の主な地名ごとに束ねる）"""
+    groups = defaultdict(list)
+    for c in gkg_rows:
+        g = article_genre(c[7])
+        if not g:
+            continue
+        t = page_title(c[26])
+        if len(t) < 25 or t.count(" ") < 4:
+            continue
+        loc = primary_location(c[10])
+        if not loc or loc["typ"] not in (1, 2, 3, 4, 5):
+            continue
+        groups[(g, loc["fid"])].append({"title": t, "url": c[4].strip(), "dom": c[3][:60], "loc": loc})
+    out, per_genre = [], Counter()
+    cands = []
+    for (g, fid), arts in groups.items():
+        arts = [a for a in arts if a["url"].startswith(("https://", "http://"))]
+        doms = {a["dom"] for a in arts}
+        if not arts:
+            continue
+        cands.append((g, fid, arts, doms))
+    # 媒体2つ以上を基本に、少ないジャンルだけ1媒体の話題も拾う
+    big = Counter(g for g, _, _, d in cands if len(d) >= 2)
+    for g, fid, arts, doms in cands:
+        if len(doms) < 2 and big[g] >= 6:
+            continue
+        toks = [tokens(a["title"]) for a in arts]
+        allc = Counter(w for tk in toks for w in tk)
+        best = max(range(len(arts)), key=lambda i: sum(allc[w] for w in toks[i]) / (len(toks[i]) ** .5 or 1))
+        rep = arts[best]
+        loc = rep["loc"]
+        others, seen = [], {rep["title"].lower()}
+        for i in sorted(range(len(arts)), key=lambda i: -len(toks[i] & toks[best])):
+            a = arts[i]
+            if a["title"].lower() in seen or a["dom"] == rep["dom"]:
+                continue
+            seen.add(a["title"].lower())
+            others.append({"t": a["title"], "u": a["url"], "src": a["dom"]})
+            if len(others) >= 3:
+                break
+        out.append({
+            "k": f"{g}|{fid.replace(':', '#')}", "t": rep["title"], "u": rep["url"], "src": rep["dom"],
+            "cat": GENRE2CAT[g], "g": g, "n": round(len(doms) + len(arts) * .25, 1), "d": len(doms), "more": others,
+            "place": loc["name"], "cname": loc["cname"], "iso": FIPS2ISO.get(loc["fips"], loc["fips"]),
+            "lat": loc["lat"], "lon": loc["lon"],
+            "ng": bool(ng and ng.search(rep["title"].lower())),
+        })
+        per_genre[g] += 1
+    print("genre: " + " / ".join(f"{g} {per_genre[g]}" for g in GENRES))
     return out
 
 
@@ -279,14 +375,26 @@ def merge(prev, fresh, now):
     alive = [s for s in stories.values()
              if s["score"] >= DROP_BELOW and datetime.fromisoformat(s["last"].replace("Z", "+00:00")).timestamp() > cutoff]
     alive.sort(key=lambda s: -s["score"])
-    per, out = Counter(), []
+    per, out, chosen, by_g = Counter(), [], set(), Counter()
+    # 1) ジャンルごとに枠を確保（タブを開いたときにスカスカにならないように）
     for s in alive:
-        if per[s["iso"]] >= PER_COUNTRY:
-            continue
-        per[s["iso"]] += 1
-        out.append(s)
+        g = s.get("g") or CAT2GENRE.get(s.get("cat"), "")
+        s["g"] = g
+        if g in GENRES and by_g[g] < GENRE_QUOTA and per[(g, s["iso"])] < 3:
+            by_g[g] += 1
+            per[(g, s["iso"])] += 1
+            chosen.add(s["k"])
+            out.append(s)
+    # 2) 残りを報道の多い順に（1か国あたりの上限つき）
+    cnt = Counter(s["iso"] for s in out)
+    for s in alive:
         if len(out) >= MAX_STORIES:
             break
+        if s["k"] in chosen or cnt[s["iso"]] >= PER_COUNTRY:
+            continue
+        cnt[s["iso"]] += 1
+        out.append(s)
+    out.sort(key=lambda s: -s["score"])
     for s in out:
         s["score"] = round(s["score"], 2)
     return out
@@ -385,8 +493,14 @@ def main():
         else:
             urls = latest_urls()
             ev_raw, gkg_raw = http_bytes(urls["events"]), http_bytes(urls["gkg"])
-        fresh = build_clusters(read_rows(ev_raw, 61), read_rows(gkg_raw, 27), ft.load_ng())
-        print(f"gkg: 話題候補 {len(fresh)}件")
+        ng = ft.load_ng()
+        gkg_rows = list(read_rows(gkg_raw, 27))
+        fresh = build_clusters(read_rows(ev_raw, 61), gkg_rows, ng)
+        print(f"events: 話題候補 {len(fresh)}件")
+        try:
+            fresh += build_genre_clusters(gkg_rows, ng)
+        except Exception as e:  # noqa: BLE001
+            print(f"[warn] ジャンル別の収集に失敗: {e}", file=sys.stderr)
     except Exception as e:  # noqa: BLE001
         print(f"[warn] GDELTの取得に失敗: {e}（前回分だけで更新）", file=sys.stderr)
 

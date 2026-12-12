@@ -312,6 +312,20 @@ body.brief #rank{opacity:0!important;pointer-events:none}
 #rankSrc li{display:flex;justify-content:space-between;gap:6px;padding:1px 4px;font:14px/1.3 "VT323",monospace;color:var(--ink);break-inside:avoid;cursor:default;border:0}
 #rankSrc li b{font-weight:400;color:var(--dim)}
 @media(max-width:600px){#rank{left:12px;right:12px;width:auto;top:12px}#rank li:nth-child(n+6){display:none}}
+/* 左上のタブ：FEED（SEARCH／NEWS）と、ニュースのジャンル */
+#tabs{position:fixed;z-index:5;left:max(24px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;transition:opacity 1.2s}
+#tabs .row{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);background:rgba(var(--bgr),.82);width:max-content;max-width:calc(100vw - 48px)}
+#tabs button{appearance:none;border:0;border-right:1px solid var(--line);background:transparent;color:var(--dim);font:17px/1 "VT323","DotGothic16",monospace;letter-spacing:.08em;padding:6px 12px 5px;cursor:pointer}
+#tabs button:last-child{border-right:0}
+#tabs button:hover{color:var(--hi)}
+#tabs button[aria-pressed="true"]{background:var(--ph);color:var(--bg)}
+#tabs .gen button{font-size:15px;padding:5px 10px 4px}
+#tabs .gen button small{font:11px/1 "DotGothic16",monospace;margin-left:5px;opacity:.75}
+#tabs .sub{margin-left:12px}
+body.calm #tabs{opacity:.45}
+body.brief #tabs,body.satv #tabs{opacity:0;pointer-events:none}
+:root.rankv #rank{top:calc(max(18px,env(safe-area-inset-top)) + 40px)}
+@media(max-width:600px){#tabs{left:12px;top:10px}#tabs button{font-size:15px;padding:5px 8px 4px}#tabs .gen button small{display:none}}
 /* ニュースティッカー（国際ニュース版の画面下） */
 #ticker{position:fixed;z-index:4;left:0;right:0;bottom:0;height:calc(30px + env(safe-area-inset-bottom));display:none;overflow:hidden;background:rgba(var(--bgr),.9);border-top:1px solid var(--line);color:var(--ink);white-space:nowrap;transition:opacity .4s}
 :root.tickv #ticker{display:block}
@@ -330,6 +344,7 @@ body.brief #ticker{opacity:.5}
 </style>
 <div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
+<div id="tabs" role="navigation" aria-label="表示の切り替え"><div class="row feedt"><button data-feed="trends">SEARCH</button><button data-feed="news">NEWS</button></div><div class="row gen" id="genTabs" hidden></div></div>
 <div id="sub" role="status"></div>
 <div id="ticker" aria-label="ニュース見出し"><span class="lab">NEWS</span><span class="trk" id="tickTrk"></span></div>
 <div id="readout" aria-hidden="true"></div>
@@ -587,6 +602,13 @@ rot[0]=-(anti()[0]+35);
 
 const LOGMAX=Math.log10(5000);
 const FEED=(location.search.match(/[?&]feed=(news|parks)\b/)||[])[1]||'trends';
+/* ニュースのジャンル（左上のタブ） */
+const GENRES=[['all','ALL','すべて'],['finance','FINANCE','金融'],['health','HEALTH','医学'],['science','SCIENCE','科学'],['politics','POLITICS','政治'],['ent','ENT','エンタメ'],['nature','NATURE','自然']];
+const CAT2G={economy:'finance',health:'health',science:'science',politics:'politics',tension:'politics',protest:'politics',culture:'ent',disaster:'nature'};
+let GENRE='all';try{GENRE=localStorage.getItem('ng_genre')||'all'}catch(e){}
+{const q=(location.search.match(/[?&]genre=(all|finance|health|science|politics|ent|nature)\b/)||[])[1];if(q)GENRE=q}
+if(!GENRES.some(g=>g[0]===GENRE))GENRE='all';
+if(FEED==='parks')GENRE='ent';
 const slots=[];
 if(FEED==='trends')for(const c of C){
   const k=Math.min(c.a.length,Math.max(2,Math.round(c.a.length*.7)));
@@ -723,7 +745,7 @@ const CFG=(()=>{
     const lb=()=>{const b=$('cfgLang');b.textContent=LANG==='en'?'EN':'JA';b.setAttribute('aria-pressed',LANG==='en');document.documentElement.lang=LANG};
     $('cfgLang').onclick=()=>{LANG=LANG==='en'?'ja':'en';try{localStorage.setItem('ng_lang',LANG)}catch(e){}lb();
       try{if(B.slot&&B.phase!=='idle'){const s=B.slot;B.rows=dossierRows(s,B.manual);rerenderDossier()}}catch(e){}
-      try{renderList()}catch(e){}};lb();
+      try{renderList()}catch(e){}try{renderTabs()}catch(e){}};lb();
     document.querySelectorAll('#cfg [data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode,true));setMode(MODE);
     const rl=()=>{const b=$('cfgRankL');b.textContent=RANK.list?'LIST':'ON MAP';b.setAttribute('aria-pressed',RANK.list)};$('cfgRankL').onclick=()=>{RANK.setList(!RANK.list);rl()};rl();
     const mb=()=>{const b=$('cfgMap');b.textContent=FLAT?'FLAT':'GLOBE';b.setAttribute('aria-pressed',FLAT)};$('cfgMap').onclick=()=>{setMap(!FLAT);mb()};mb();
@@ -1519,6 +1541,8 @@ async function loadNews(){
     const keep=B.slot;const next=[];
     for(const x of d.stories){
       if(!x||typeof x.t!=='string'||!isFinite(x.lat)||!isFinite(x.lon))continue;
+      const xg=typeof x.g==='string'&&x.g?x.g:(CAT2G[x.cat]||'');
+      if(GENRE!=='all'&&xg!==GENRE)continue;
       const lon=+x.lon,lat=+x.lat,iso=String(x.iso||'').slice(0,2);
       const prof=profOf(x.p);
       const label=String(x.place||'').split(',')[0].trim().slice(0,40)||(prof?prof.t.replace(/\s*\(.*\)$/,''):'');
@@ -1530,9 +1554,9 @@ async function loadNews(){
       const old=slots.find(o=>o.c.code===c.code&&o.w&&o.w.t===w.t);
       next.push({c,p:[lon,lat],w,al:old?old.al:0,vis:1,out:false,swap:Infinity,pulse:0});
     }
-    if(!next.length)throw new Error('empty');
+    if(!next.length&&GENRE==='all')throw new Error('empty');
     slots.length=0;for(const n of next)slots.push(n);
-    if(keep&&!slots.includes(keep))slots.push(keep);
+    if(keep&&!slots.includes(keep)&&(!keep.c.news||next.length))slots.push(keep);
     if(live&&t!==updated)SND.fx.chirp();
     updated=t;live=true;renderList();
   }catch(e){}
@@ -1598,7 +1622,24 @@ setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load(
     const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
-$('bFeed').onclick=()=>{const q=new URLSearchParams(location.search);const nx={trends:'news',news:'parks',parks:''}[FEED];if(nx)q.set('feed',nx);else q.delete('feed');const qs=q.toString();location.search=qs?'?'+qs:'';};
+/* 左上のタブ */
+function goFeed(feed,genre){const q=new URLSearchParams(location.search);if(feed==='trends')q.delete('feed');else q.set('feed',feed);if(genre){q.set('genre',genre);try{localStorage.setItem('ng_genre',genre)}catch(e){}}else q.delete('genre');const qs=q.toString();location.search=qs?'?'+qs:''}
+function setGenre(g){
+  if(FEED==='parks'){goFeed('news',g);return}
+  GENRE=g;try{localStorage.setItem('ng_genre',g)}catch(e){}
+  {const q=new URLSearchParams(location.search);if(g==='all')q.delete('genre');else q.set('genre',g);history.replaceState(null,'','?'+q.toString())}
+  if(B.phase!=='idle')abortBrief(1500);B.next=performance.now()+2500;renderTabs();loadNews();
+}
+function renderTabs(){
+  document.querySelectorAll('#tabs .feedt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.feed===(FEED==='trends'?'trends':'news')));
+  const gt=$('genTabs');gt.hidden=FEED==='trends';if(gt.hidden)return;
+  gt.innerHTML=GENRES.map(([k,en,ja])=>`<button data-g="${k}" aria-pressed="${k===GENRE}">${en}${LANG==='ja'?`<small>${ja}</small>`:''}</button>`).join('')+(GENRE==='ent'?`<button data-g="parks" class="sub" aria-pressed="${FEED==='parks'}">▸ PARKS</button>`:'');
+  gt.querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g==='parks'){if(FEED!=='parks')goFeed('parks');else goFeed('news','ent');return}setGenre(g)});
+  const lab=document.querySelector('#ticker .lab');if(lab){const G=GENRES.find(x=>x[0]===GENRE);lab.textContent=GENRE==='all'?'NEWS':G[1]}
+}
+document.querySelectorAll('#tabs .feedt button').forEach(b=>b.onclick=()=>{const f=b.dataset.feed;if((f==='trends')===(FEED==='trends'))return;goFeed(f,f==='news'?GENRE:null)});
+renderTabs();
+$('bFeed').onclick=()=>{const q=new URLSearchParams(location.search);const nx={trends:'news',news:'',parks:''}[FEED];if(nx)q.set('feed',nx);else q.delete('feed');const qs=q.toString();location.search=qs?'?'+qs:'';};
 
 async function loadLand(){
   try{
