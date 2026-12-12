@@ -326,6 +326,8 @@ body.calm #tabs{opacity:.45}
 body.brief #tabs,body.satv #tabs{opacity:0;pointer-events:none}
 :root.rankv #rank{top:calc(max(18px,env(safe-area-inset-top)) + 40px)}
 @media(max-width:600px){#tabs{left:12px;top:10px}#tabs button{font-size:15px;padding:5px 8px 4px}#tabs .gen button small{display:none}}
+#glitch{position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;display:none;image-rendering:pixelated}
+#glitch.on{display:block}
 /* ニュースティッカー（国際ニュース版の画面下） */
 #ticker{position:fixed;z-index:4;left:0;right:0;bottom:0;height:calc(30px + env(safe-area-inset-bottom));display:none;overflow:hidden;background:rgba(var(--bgr),.9);border-top:1px solid var(--line);color:var(--ink);white-space:nowrap;transition:opacity .4s}
 :root.tickv #ticker{display:block}
@@ -345,6 +347,7 @@ body.brief #ticker{opacity:.5}
 <div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
 <div id="tabs" role="navigation" aria-label="表示の切り替え"><div class="row feedt"><button data-feed="trends">SEARCH</button><button data-feed="news">NEWS</button></div><div class="row gen" id="genTabs" hidden></div></div>
+<canvas id="glitch" aria-hidden="true"></canvas>
 <div id="sub" role="status"></div>
 <div id="ticker" aria-label="ニュース見出し"><span class="lab">NEWS</span><span class="trk" id="tickTrk"></span></div>
 <div id="readout" aria-hidden="true"></div>
@@ -1620,6 +1623,22 @@ setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load(
     const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
+/* PARKS へ切り替えるときのノイズ演出（out=true は晴れていく方） */
+function glitchFx(ms,out,then){
+  const g=$('glitch'),c=g.getContext('2d'),w=Math.ceil(innerWidth/4),h=Math.ceil(innerHeight/4);g.width=w;g.height=h;g.classList.add('on');
+  const img=c.createImageData(w,h),d=img.data,ph=PAL.ph,t0=performance.now();
+  const step=()=>{const k=Math.min(1,(performance.now()-t0)/ms),amt=out?Math.pow(1-k,.7):Math.min(1,k*1.8);
+    let roll=(k*h*3)|0;
+    for(let y=0;y<h;y++){const band=((y+roll)%h)<h*.08||Math.random()<.03,br=band?1.5:1;
+      for(let x=0;x<w;x++){const v=Math.random()*200*br,i=(y*w+x)*4;d[i]=v*(.3+.7*ph[0]/255);d[i+1]=v*(.3+.7*ph[1]/255);d[i+2]=v*(.3+.7*ph[2]/255);d[i+3]=255*amt}}
+    c.putImageData(img,0,0);
+    c.globalAlpha=amt;c.fillStyle=P('hi',.85);for(let n=0;n<3;n++)c.fillRect(0,Math.random()*h|0,w,1);
+    if(Math.random()<.35){const y=Math.random()*h|0,hh=2+Math.random()*10|0;c.drawImage(g,0,y,w,hh,(Math.random()*24-12)|0,y,w,hh)}
+    c.globalAlpha=1;
+    if(k>=1){if(out)g.classList.remove('on');if(then)then();return}
+    requestAnimationFrame(step)};
+  step();
+}
 /* 左上のタブ */
 function goFeed(feed,genre){const q=new URLSearchParams(location.search);if(feed==='trends')q.delete('feed');else q.set('feed',feed);if(genre){q.set('genre',genre);try{localStorage.setItem('ng_genre',genre)}catch(e){}}else q.delete('genre');const qs=q.toString();location.search=qs?'?'+qs:''}
 function setGenre(g){
@@ -1632,7 +1651,7 @@ function renderTabs(){
   document.querySelectorAll('#tabs .feedt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.feed===(FEED==='trends'?'trends':'news')));
   const gt=$('genTabs');gt.hidden=FEED==='trends';if(gt.hidden)return;
   gt.innerHTML=GENRES.map(([k,en,ja])=>`<button data-g="${k}" aria-pressed="${k===GENRE}">${en}${LANG==='ja'?`<small>${ja}</small>`:''}</button>`).join('')+(GENRE==='ent'?`<button data-g="parks" class="sub" aria-pressed="${FEED==='parks'}">▸ PARKS</button>`:'');
-  gt.querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g==='parks'){if(FEED!=='parks')goFeed('parks');else goFeed('news','ent');return}setGenre(g)});
+  gt.querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g==='parks'){if(FEED==='parks'){goFeed('news','ent');return}if(reduce){goFeed('parks');return}SND.fx.static&&SND.fx.static(.85);glitchFx(750,false,()=>{try{sessionStorage.setItem('ng_glitch','1')}catch(e){}goFeed('parks')});return}setGenre(g)});
   const lab=document.querySelector('#ticker .lab');if(lab){const G=GENRES.find(x=>x[0]===GENRE);lab.textContent=GENRE==='all'?'NEWS':G[1]}
 }
 document.querySelectorAll('#tabs .feedt button').forEach(b=>b.onclick=()=>{const f=b.dataset.feed;if((f==='trends')===(FEED==='trends'))return;goFeed(f,f==='news'?GENRE:null)});
@@ -1689,14 +1708,12 @@ const AC=(()=>{
   }
   function hush(){subText='';sub.classList.remove('on')}
   /* 起動画面 */
+  /* 起動時：ターミナル風の文字は出さず、カラーバーを一瞬だけ。PARKS へ切り替えてきたときはノイズが晴れる演出 */
   function bootSeq(done){
     if(reduce){done();return}
-    const lines=['>open signal_room server','>connecting........','>OK','>ID ************','',' PORT 00  GLOBAL',' PORT 01  SIGNAL FEED / '+FEED.toUpperCase(),' PORT 02  SATCAM','','>select PORT 00'];
-    boot.classList.add('on');let i=0,ended=false;
-    const finish=()=>{if(ended)return;ended=true;removeEventListener('pointerdown',finish,true);removeEventListener('keydown',finish,true);channel('PORT 0 * GLOBAL',true);setTimeout(()=>{boot.classList.remove('on');done()},200)};
-    addEventListener('pointerdown',finish,true);addEventListener('keydown',finish,true);
-    const step=()=>{if(ended)return;if(i>=lines.length){setTimeout(finish,450);return}bootTxt.textContent+=(i?'\n':'')+lines[i++];SND.fx.tick();setTimeout(step,i<4?320:150)};
-    setTimeout(step,250);
+    let g=false;try{g=sessionStorage.getItem('ng_glitch')==='1';sessionStorage.removeItem('ng_glitch')}catch(e){}
+    if(g){glitchFx(700,true,done);return}
+    channel('',true);setTimeout(done,450);
   }
   return{channel,readout,readoutStep,readoutOff,say,subStep,hush,bootSeq};
 })();
@@ -2064,6 +2081,11 @@ const SND=(()=>{
     tick(){if(!live())return;const now=performance.now();if(now-lastTick<38)return;lastTick=now;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.012,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=2600+Math.random()*900;const g=ac.createGain();g.gain.value=.16;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t)},
     scan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(1.6);const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=8;bp.frequency.setValueAtTime(300,t);bp.frequency.exponentialRampToValueAtTime(3200,t+1.4);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.12,t+.1);g.gain.linearRampToValueAtTime(0,t+1.45);s.connect(bp);bp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+1.6)},
     slew(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource();s.buffer=noiseBuf(2.4);const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(200,t);lp.frequency.linearRampToValueAtTime(900,t+1);lp.frequency.linearRampToValueAtTime(200,t+2.2);const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.1,t+.9);g.gain.linearRampToValueAtTime(0,t+2.2);s.connect(lp);lp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+2.4)},
+    static(d=.8){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource(),n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);
+      for(let i=0;i<n;i++){const crk=Math.random()<.002?(Math.random()*2-1)*3:0;x[i]=(Math.random()*2-1)*(.55+.45*Math.sin(i/n*40))+crk}
+      s.buffer=b;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.Q.value=.7;bp.frequency.setValueAtTime(5200,t);bp.frequency.exponentialRampToValueAtTime(900,t+d);
+      const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.04);g.gain.setValueAtTime(.32,t+d*.75);g.gain.linearRampToValueAtTime(0,t+d);
+      s.connect(bp);bp.connect(g);g.connect(sfxBus);s.start(t);s.stop(t+d)},
     chan(){if(!live())return;const t=ac.currentTime,s=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.28,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(i<d.length*.08?1:Math.pow(1-i/d.length,1.5))*.9;s.buffer=b;const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=900;const g=ac.createGain();g.gain.value=.22;s.connect(h);h.connect(g);g.connect(sfxBus);s.start(t);const o=ac.createOscillator(),og=ac.createGain();o.type='square';o.frequency.value=1960;og.gain.setValueAtTime(.05,t+.02);og.gain.exponentialRampToValueAtTime(.0001,t+.09);o.connect(og);og.connect(sfxBus);o.start(t+.02);o.stop(t+.1)},
     chirp(){if(!live())return;const t=ac.currentTime;[0,.09,.18].forEach((dl,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(0,t+dl);g.gain.linearRampToValueAtTime(.035,t+dl+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dl+.08);o.connect(g);g.connect(sfxBus);o.start(t+dl);o.stop(t+dl+.1)})}
   };
