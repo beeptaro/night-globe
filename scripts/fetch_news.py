@@ -20,7 +20,7 @@ import time
 import urllib.request
 import zipfile
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -138,6 +138,40 @@ def latest_urls():
     if len(urls) < 2:
         raise RuntimeError("lastupdate.txt の形式が想定と違います")
     return urls
+
+
+SLOT_URL = "http://data.gdeltproject.org/gdeltv2/{ts}.{kind}"
+SLOTS_WANTED = 3          # 直近の15分ファイルを何本まとめて読むか（45分ぶん）
+
+
+def fetch_recent(n=SLOTS_WANTED, tries=8):
+    """直近の15分ごとのファイルを新しい順に読む。欠けている回（404）は飛ばして、その前の回を使う"""
+    try:
+        u = latest_urls()["events"]
+        m = re.search(r"/(\d{14})\.export", u)
+        t = datetime.strptime(m.group(1), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+    except Exception as e:  # noqa: BLE001
+        print(f"[warn] lastupdate.txt を読めないので時刻から推定: {e}", file=sys.stderr)
+        t = datetime.now(timezone.utc) - timedelta(minutes=20)
+        t = t.replace(minute=t.minute // 15 * 15, second=0, microsecond=0)
+    ev, gk, got = [], [], 0
+    for i in range(tries):
+        if got >= n:
+            break
+        ts = (t - timedelta(minutes=15 * i)).strftime("%Y%m%d%H%M%S")
+        try:
+            e = http_bytes(SLOT_URL.format(ts=ts, kind="export.CSV.zip"))
+            g = http_bytes(SLOT_URL.format(ts=ts, kind="gkg.csv.zip"))
+        except Exception as ex:  # noqa: BLE001
+            print(f"[warn] {ts} の回は読めませんでした: {ex}", file=sys.stderr)
+            continue
+        ev.append(e)
+        gk.append(g)
+        got += 1
+    print(f"gdelt: {got}回分を読み込み（{t:%Y-%m-%d %H:%M}UTC から）")
+    if not got:
+        raise RuntimeError("GDELTのファイルを1つも読めませんでした")
+    return ev, gk
 
 
 def read_rows(raw, min_cols):
@@ -489,13 +523,13 @@ def main():
     fresh = []
     try:
         if a.events and a.gkg:
-            ev_raw, gkg_raw = Path(a.events).read_bytes(), Path(a.gkg).read_bytes()
+            evs, gks = [Path(a.events).read_bytes()], [Path(a.gkg).read_bytes()]
         else:
-            urls = latest_urls()
-            ev_raw, gkg_raw = http_bytes(urls["events"]), http_bytes(urls["gkg"])
+            evs, gks = fetch_recent()
         ng = ft.load_ng()
-        gkg_rows = list(read_rows(gkg_raw, 27))
-        fresh = build_clusters(read_rows(ev_raw, 61), gkg_rows, ng)
+        gkg_rows = [r for raw in gks for r in read_rows(raw, 27)]
+        ev_rows = [r for raw in evs for r in read_rows(raw, 61)]
+        fresh = build_clusters(ev_rows, gkg_rows, ng)
         print(f"events: 話題候補 {len(fresh)}件")
         try:
             fresh += build_genre_clusters(gkg_rows, ng)
@@ -506,8 +540,8 @@ def main():
 
     stories = merge(prev, fresh, now)
     if not stories:
-        print("[error] 話題がありません", file=sys.stderr)
-        sys.exit(1)
+        # 空でもファイルは出す（出さないと次の回が「前回分」を読めず、受信できない状態が続くため）
+        print("[warn] 話題がありません（空のまま出力）", file=sys.stderr)
     if not a.no_wiki:
         add_place_profiles(stories)
     if not a.no_translate:

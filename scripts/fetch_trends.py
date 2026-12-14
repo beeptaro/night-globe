@@ -259,16 +259,23 @@ def add_profiles(countries, prev):
     todo = todo[:WIKI_BUDGET]
     start = time.time()
 
+    limited = []
+
     def job(item):
         geo, w = item
-        if time.time() - start > WIKI_DEADLINE:
+        if time.time() - start > WIKI_DEADLINE or limited:
             return
         try:
             w["p"] = wiki_lookup(geo, w["t"])
         except Exception as e:  # noqa: BLE001 — 次回また試す
+            if "429" in str(e):
+                if not limited:
+                    print("[wiki] 照会が多すぎると言われたので、残りは次の回に回します", file=sys.stderr)
+                limited.append(1)
+                return
             print(f"[wiki] {geo} {w['t']}: {e}", file=sys.stderr)
 
-    with ThreadPoolExecutor(max_workers=5) as ex:
+    with ThreadPoolExecutor(max_workers=3) as ex:
         list(ex.map(job, todo))
     found = sum(1 for _, w in todo if w.get("p"))
     print(f"wiki: キャッシュ {len(cache)}件 / 新規照会 {len(todo)}件（うち該当あり {found}件）")

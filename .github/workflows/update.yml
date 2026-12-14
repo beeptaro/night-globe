@@ -2,7 +2,7 @@ name: 急上昇ワードを更新して公開
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 10分ごと（GitHub側の混雑で数分〜十数分遅れることがあります）
+    - cron: "*/30 * * * *"   # 予備。GitHubは間隔の短い定期実行をよく間引くので、本命は下の「次の回を予約」で10分ごとに回す
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,10 +20,15 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      start: ${{ steps.t0.outputs.start }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy_try.outputs.page_url }}
     steps:
+      - id: t0
+        run: echo "start=$(date +%s)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -89,3 +94,29 @@ jobs:
       - id: deploy
         if: steps.deploy_try.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  # 次の回を予約：開始から約10分たったら、自分自身をもう一度実行する（定期実行が間引かれても止まらないように）
+  # すでに待機中・実行中の回があれば予約しない（二重に回らないように）
+  next:
+    needs: build-and-deploy
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+    steps:
+      - name: 10分たつまで待つ
+        run: |
+          start="${{ needs.build-and-deploy.outputs.start }}"
+          [ -z "$start" ] && start=$(date +%s)
+          wait=$(( start + 600 - $(date +%s) ))
+          [ "$wait" -gt 0 ] && sleep "$wait" || true
+      - name: 次の回を実行
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          busy=$(gh run list --workflow update.yml --limit 20 --json databaseId,status \
+            -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status != \"completed\")] | length")
+          echo "待機中・実行中の回: $busy"
+          if [ "$busy" = "0" ]; then gh workflow run update.yml --ref main; else echo "予約済みなのでスキップ"; fi
