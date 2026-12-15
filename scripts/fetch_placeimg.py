@@ -292,6 +292,10 @@ def main():
             p = x.get("p") if isinstance(x, dict) else None
             if isinstance(p, dict) and p.get("t") and p.get("l"):
                 want[f"w:{p['l']}:{p['t']}"] = ([(p["l"], p["t"])], None)
+            im = x.get("img") if isinstance(x, dict) else None
+            if isinstance(im, str) and ":" in im and len(im) < 80:     # ニュースの地名（"ja:キーウ"）
+                l, t = im.split(":", 1)
+                want[f"w:{l}:{t}"] = ([(l, t)], None)
 
     now = time.time()
     out, todo = {}, {}
