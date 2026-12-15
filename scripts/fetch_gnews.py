@@ -140,6 +140,9 @@ SHORT = {"US": "アメリカ", "GB": "イギリス", "PS": "パレスチナ", "K
 SKIP_NAMES = {"JP", "TH", "ML", "GE", "CG", "NE", "TD", "TG"}   # 「日本」「タイ」「マリ」「ジョージア」等は誤検出が多いので国名一致からは外し、別に扱う
 
 
+KATA = re.compile(r"[ァ-ヺー]+")
+
+
 def build_gazetteer():
     pats = []
     for cc, v in C.items():
@@ -180,8 +183,8 @@ def locate(title, genre):
             start = i + 1
             if any(taken[i:i + len(name)]):
                 continue
-            if cc == "TH" and name == "タイ" and (t[i + 2:i + 3] in ("ム", "ト", "ル", "プ", "ミ", "ヤ", "ツ", "ガ") or t[i - 1:i] in ("ス", "ネ", "ロ", "ラ", "メ", "ミ", "ア", "パ", "ゲ")):
-                continue   # 「タイム」「スタイル」「ネクタイ」等
+            if KATA.fullmatch(name) and (KATA.fullmatch(t[i + len(name):i + len(name) + 1] or "・") is not None or KATA.fullmatch(t[i - 1:i] if i else "・") is not None):
+                continue   # カタカナの国名が別の単語の一部（「タイリクオオカミ」「スタイル」「インドア」）
             if name == "日本" and t[i + 2:i + 3] in ("酒", "語", "茶", "画", "代表", "一"):
                 continue
             for k in range(i, i + len(name)):
