@@ -80,6 +80,10 @@ def sections(wt):
     return out
 
 
+# 流し見のトリビアには重すぎる話題（事故・災害の死者、事件など）は入れない
+HEAVY = re.compile(r"死|殺|事故|テロ|爆発|墜落|火を放|自害|処刑|暗殺|負傷|犠牲|虐殺|遭難|沈没|銃撃|拉致|空爆|戦死|震災|地震|津波|噴火|豪雨|台風|洪水|飢饉|疫病|逮捕|裁判|判決|自決|紛争|戦闘|攻撃|爆撃|空襲|クーデター")
+
+
 def parse_items(lines, kind):
     items = []
     for ln in lines:
@@ -98,7 +102,7 @@ def parse_items(lines, kind):
             year, text = m.group(1), plain(m.group(2))
             if kind == "birth":
                 text = re.sub(r"\s*（\s*\+?\s*\d{4}年[^）]*）\s*$", "", text)   # 末尾の没年（+ 2001年）を落とす
-            if 8 <= len(text) <= 140:
+            if 8 <= len(text) <= 140 and (kind == "birth" or not HEAVY.search(text)):
                 items.append({"kind": kind, "year": int(year), "text": text})
         else:
             text = plain(raw)
