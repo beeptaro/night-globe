@@ -34,7 +34,11 @@ TOP = "https://news.google.com/rss?"
 # ジャンル → 取得元（複数あれば順に足す）
 FEEDS = {
     "all": [("top", None)],
-    "politics": [("topic", "WORLD")],
+    # 国際：WORLD の一覧に、地域ごとの検索を足して世界中に散らばるように（日本の報道は欧米・東アジアに偏りがち）
+    "politics": [("topic", "WORLD", 24), ("search", "欧州 when:1d", 5), ("search", "中東 when:1d", 5), ("search", "アフリカ when:1d", 5),
+                 ("search", "中南米 OR ブラジル OR メキシコ OR アルゼンチン when:1d", 5), ("search", "東南アジア when:1d", 5),
+                 ("search", "インド OR パキスタン OR バングラデシュ when:1d", 4), ("search", "オーストラリア OR ニュージーランド OR 太平洋 when:1d", 4),
+                 ("search", "ロシア OR 中央アジア OR コーカサス when:1d", 4), ("search", "カナダ OR 北欧 when:1d", 3)],
     "finance": [("topic", "BUSINESS")],
     "science": [("topic", "SCIENCE"), ("topic", "TECHNOLOGY")],
     "health": [("topic", "HEALTH")],
@@ -42,7 +46,8 @@ FEEDS = {
     "nature": [("search", "(地震 OR 津波 OR 台風 OR 豪雨 OR 洪水 OR 噴火 OR 山火事 OR 大雪 OR 竜巻 OR 干ばつ OR 猛暑 OR 寒波 OR 気候変動 OR サイクロン OR ハリケーン) when:2d")],
 }
 CAT = {"all": "other", "politics": "politics", "finance": "economy", "science": "science", "health": "health", "ent": "culture", "nature": "disaster"}
-PER_GENRE = 30          # 1ジャンルで保存する件数
+PER_GENRE = 30          # 1ジャンルで保存する件数（国際は地域の検索を足すので多め）
+PER_GENRE_MAX = {"politics": 60}
 TOP_EXTRA = 5           # 「主要」タブに各ジャンルの上位から足す件数（地図が寂しくならないように）
 MAX_AGE_H = 36
 
@@ -138,6 +143,16 @@ CITIES = [
 ]
 SHORT = {"US": "アメリカ", "GB": "イギリス", "PS": "パレスチナ", "KR": "韓国", "KP": "北朝鮮", "AE": "UAE", "CD": "コンゴ", "CF": "中央アフリカ",
          "BA": "ボスニア", "DO": "ドミニカ共和国", "VA": "バチカン", "HK": "香港", "MO": "マカオ", "TW": "台湾"}
+_JC = json.loads((Path(__file__).parent / "ja_cities.json").read_text(encoding="utf-8"))
+CAPNAME = dict(_JC["capital"])
+CAPNAME.update({"CN": "北京", "KP": "平壌", "IR": "テヘラン", "SY": "ダマスカス", "UA": "キーウ", "PS": "ガザ", "VA": "バチカン", "CU": "ハバナ",
+                "VE": "カラカス", "MM": "ネピドー", "AF": "カブール", "IQ": "バグダッド", "LB": "ベイルート", "YE": "サヌア", "SD": "ハルツーム",
+                "ET": "アディスアベバ", "RU": "モスクワ", "KR": "ソウル", "TW": "台北", "HK": "香港", "GB": "ロンドン", "FR": "パリ",
+                "IT": "ローマ", "ES": "マドリード", "BE": "ブリュッセル", "NL": "アムステルダム", "QA": "ドーハ", "AE": "アブダビ", "SS": "ジュバ",
+                "LY": "トリポリ", "TN": "チュニス", "DZ": "アルジェ", "SN": "ダカール", "GH": "アクラ", "CD": "キンシャサ", "SO": "モガディシュ",
+                "HT": "ポルトープランス", "BY": "ミンスク", "GE": "トビリシ", "AM": "エレバン", "AZ": "バクー", "KZ": "アスタナ", "MN": "ウランバートル",
+                "NP": "カトマンズ", "LK": "コロンボ", "KH": "プノンペン", "LA": "ビエンチャン", "BD": "ダッカ", "NZ": "ウェリントン"})
+CAPXY = {c[0]: (c[2], c[3]) for c in _JC["cities"] if CAPNAME.get(c[0]) == c[1]}
 SKIP_NAMES = {"JP", "TH", "ML", "GE", "CG", "NE", "TD", "TG"}   # 「日本」「タイ」「マリ」「ジョージア」等は誤検出が多いので国名一致からは外し、別に扱う
 
 
@@ -157,9 +172,17 @@ def build_gazetteer():
         for a in al:
             if a not in moved:
                 pats.append((a, cc, None))
+    have = set()
     for c in CITIES:
         cc, name, la, lo = c[:4]
+        have.add(name)
         pats.append((name, cc, (c[4] if len(c) > 4 else name, la, lo)))
+    for cc, name, la, lo, al in _JC["cities"]:      # 画面側の地名辞書（約470都市）
+        for nm in [name] + al:
+            if nm in have or len(nm) < 2:
+                continue
+            have.add(nm)
+            pats.append((nm, cc, (name, la, lo)))
     pats.append(("日本", "JP", None))
     pats.append(("タイ", "TH", None))
     # 長い名前から先に照合（「南スーダン」を「スーダン」より先に）
@@ -209,7 +232,11 @@ def locate(title, genre):
         if city:
             name, la, lo = city
             return {"place": name, "iso": cc, "cname": v["ja"], "lat": la, "lon": lo}
-        la, lo = CAPITAL.get(cc, (v["lat"], v["lon"]))
+        # 国名だけのときは首都に置き、地名も首都名にする（「ドイツ」→ベルリン）
+        cap = CAPNAME.get(cc)
+        la, lo = CAPXY.get(cc) or CAPITAL.get(cc, (v["lat"], v["lon"]))
+        if cap:
+            return {"place": cap, "iso": cc, "cname": v["ja"], "lat": la, "lon": lo, "cap": True}
         return {"place": v["ja"], "iso": cc, "cname": v["ja"], "lat": la, "lon": lo}
     if genre in ("politics", "all"):
         return None             # 国際ニュースで場所が分からないものは地図に置かない
@@ -289,20 +316,26 @@ def main():
     stories, counts = [], {}
     for g, feeds in FEEDS.items():
         got, seen = [], set()
-        for kind, arg in feeds:
+        for fd in feeds:
+            kind, arg = fd[0], fd[1]
+            cap = fd[2] if len(fd) > 2 else 999
             try:
                 items = read_feed(kind, arg, now)
             except Exception as e:  # noqa: BLE001
                 print(f"[warn] {g} {kind} {arg}: {e}", file=sys.stderr)
                 continue
+            n_add = 0
             for x in items:
                 key = re.sub(r"\W+", "", x["t"])[:40]
                 if key in seen:
                     continue
+                if n_add >= cap:
+                    break
                 seen.add(key)
                 got.append(x)
+                n_add += 1
             time.sleep(.5)
-        got = got[:PER_GENRE]
+        got = got[:PER_GENRE_MAX.get(g, PER_GENRE)]
         counts[g] = len(got)
         for rank, x in enumerate(got, 1):
             loc = locate(x["t"], g) or (locate(x["rel"][0]["t"], g) if x["rel"] else None)
@@ -318,7 +351,7 @@ def main():
             }
             if loc:
                 s.update(loc)
-                if not loc.get("est") and loc["place"] not in ("日本",):
+                if not loc.get("est") and not loc.get("cap") and loc["place"] not in ("日本",):
                     s["img"] = "ja:" + loc["place"]      # 写真（placeimg.py が Wikipedia から探す）
             stories.append(s)
     # 「主要」タブ：主要ニュースに、各ジャンルの上位を足す（同じ見出しは除く）

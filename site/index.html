@@ -412,6 +412,22 @@ body.brief #tabs,body.satv #tabs{opacity:0;pointer-events:none}
 @media(max-width:600px){#tabs{left:12px;top:10px}#tabs button{font-size:15px;padding:5px 8px 4px}#tabs .gen button small{display:none}}
 #glitch{position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;display:none;image-rendering:pixelated}
 #glitch.on{display:block}
+/* 今日のトリビア（左上、タブの下） */
+#trivia{position:fixed;z-index:4;left:max(24px,env(safe-area-inset-left));top:calc(max(18px,env(safe-area-inset-top)) + 46px);width:min(360px,calc(100vw - 48px));
+  background:rgba(var(--bgr),.82);border:1px solid var(--line);border-left:3px solid var(--ph);padding:7px 12px 9px;transition:opacity .8s;pointer-events:auto}
+:root.tabs2 #trivia{top:calc(max(18px,env(safe-area-inset-top)) + 84px)}
+#trivia .th{display:flex;justify-content:space-between;gap:8px;font:calc(15px*var(--flz))/1.2 var(--fl);letter-spacing:.1em;color:var(--ph)}
+#trivia .th small{color:var(--dim);letter-spacing:.04em}
+#trivia .tk{margin-top:5px;font:calc(14px*var(--flz))/1 var(--fl);color:var(--dim);letter-spacing:.06em}
+#trivia .tt{margin-top:3px;font:14px/1.6 var(--fj);color:var(--hi)}
+#trivia .tn{margin-top:2px;font:12px/1.5 var(--fj);color:var(--ink);opacity:.8}
+#trivia .tt.swap,#trivia .tn.swap,#trivia .tk.swap{opacity:0}
+#trivia .tt,#trivia .tn,#trivia .tk{transition:opacity .5s}
+#trivia a{color:inherit}
+body.brief #trivia,:root.rankv #trivia,body.satv #trivia{opacity:0;pointer-events:none}
+body.calm #trivia{opacity:.7}
+#trivia[hidden]{display:none}
+@media(max-width:600px){#trivia{top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 120px);left:12px}}
 /* ニュースティッカー（国際ニュース版の画面下） */
 #ticker{position:fixed;z-index:4;left:0;right:0;bottom:0;height:calc(30px + env(safe-area-inset-bottom));display:none;overflow:hidden;background:rgba(var(--bgr),.9);border-top:1px solid var(--line);color:var(--ink);white-space:nowrap;transition:opacity .4s}
 :root.tickv #ticker{display:block}
@@ -433,6 +449,7 @@ body.brief #ticker{opacity:.5}
 <div id="osd" aria-hidden="true"></div>
 <div id="tabs" role="navigation" aria-label="表示の切り替え"><div class="row feedt"><button data-feed="trends">SEARCH</button><button data-feed="news">NEWS</button></div><div class="row gen" id="genTabs" hidden></div></div>
 <canvas id="glitch" aria-hidden="true"></canvas>
+<aside id="trivia" hidden aria-label="今日のトリビア"><div class="th"><span>TODAY // <b id="tvDate"></b></span><small id="tvSrc"></small></div><div class="tk" id="tvKind"></div><div class="tt" id="tvText"></div><div class="tn" id="tvNote"></div></aside>
 <div id="sub" role="status"></div>
 <div id="ticker" aria-label="ニュース見出し"><span class="lab">NEWS</span><span class="trk" id="tickTrk"></span></div>
 <div id="readout" aria-hidden="true"></div>
@@ -966,7 +983,7 @@ function drawWords(t,dt){
     const dist=vd(s.p,c);
     const front=dist<Math.PI/2-.05;
     if(!front){s.al=Math.max(0,s.al-dt*2);continue}
-    const cosA=Math.cos(dist),n=s.c.park?(s.w.open?1:0):night(s.p),m=mag(s.w);
+    const cosA=Math.cos(dist),n=s.c.park?(s.w.open?1:0):s.c.news?1:night(s.p),m=mag(s.w);
     const pz=s.pulse>0?Math.sin(Math.PI*(1-s.pulse)):0;
     const fs=Math.max(13,R*(.032+.042*m)*(.5+.5*cosA)*(1+.25*pz));
     const xy=proj(s.p);
@@ -1012,7 +1029,7 @@ function drawWords(t,dt){
     ctx.fillText(it.s.w.t,tx,ty);
     if(it.pz>0&&blinkOn){ctx.fillRect(tx+it.tw/2+3,ty-fs*.62,fs*.42,fs*.68)}
     ctx.shadowBlur=0;
-    if(it.s.c.news&&it.fs>=15){ctx.font=`${13*FLZ}px ${FL}`;ctx.fillStyle=P('ph');ctx.globalAlpha=a*.75;ctx.fillText(`${CATC[it.s.w.cat]||'NEWS'} · ${it.s.w.d} SRC`,tx,ty-fs*.95)}
+    if(it.s.c.news&&it.fs>=15){ctx.font=`${13*FLZ}px ${FL}`;ctx.fillStyle=P('ph');ctx.globalAlpha=a*.75;ctx.fillText(it.s.w.rank?(GJ[it.s.w.g]||GJ.all)[1]:`${CATC[it.s.w.cat]||'NEWS'} · ${it.s.w.d} SRC`,tx,ty-fs*.95)}
     if(it.s.w.g&&it.s.w.g.n>=2){ctx.font=`${13*FLZ}px ${FL}`;ctx.fillStyle='#ffc45c';ctx.globalAlpha=a*.9;ctx.fillText(`◆ GLOBAL ×${it.s.w.g.n}`,tx,ty+fs*.1+12)}
     hits.push({b:[tx-it.tw/2-4,it.box[1],tx+it.tw/2+4,it.box[3]],s:it.s});
   }
@@ -1218,7 +1235,7 @@ function newsRows(s,full){
   const rows=[
     ['FLASH',`${String(pos).padStart(2,'0')} / ${String(N).padStart(2,'0')}　${J(`［${G[0]}］`,`[${G[1]}]`)}`,'big'],
     ['HEADLINE',hd(w,s),'hl'+(w.sens?' sens':'')],
-    ['WHERE',w.est?J('国内（地名なし）','Japan (no place named)'):`${w.t}${w.t!==cN(c)?J(`（${cN(c)}）`,`, ${cN(c)}`):''}`],
+    ['WHERE',w.est?J('国内（地名なし）','Japan (no place named)'):`${w.t}${w.t!==cN(c)?J(`（${cN(c)}）`,`, ${cN(c)}`):''}${w.cap?J('　※国名のみ→首都に表示','  * country only, shown at capital'):''}`],
     ['SOURCE',`${w.src||'—'}${ago?J('・',' · ')+ago:''}${w.d>1?J(`・ほか${w.d-1}社`,` · +${w.d-1} outlets`):''}`],
   ];
   if(full&&w.n.length>1)rows.push(['ALSO',w.n.slice(1,3).map(x=>`・${x.t}${x.src?`／${x.src}`:''}`).join('\n'),'prof']);
@@ -1674,7 +1691,7 @@ async function loadNews(){
       const c={code:iso||'XX',name:String(x.cname||'').slice(0,40)||regionEn(iso)||regionJa(iso),tz:null,a:[[lon,lat]],w:[],news:true};
       const news=[{t:String(x.t).slice(0,180),u:x.u,src:String(x.src||'').slice(0,60)},...(Array.isArray(x.more)?x.more:[])].filter(n=>n&&typeof n.t==='string'&&okUrl(n.u)).slice(0,4).map(n=>({t:String(n.t).slice(0,180),u:n.u,src:String(n.src||'').slice(0,60),sn:''}));
       const cat=CATN[x.cat]?x.cat:'other';
-      const w={rank,g:xg,est:!!x.est,img:typeof x.img==='string'?x.img.slice(0,80):'',src:String(x.src||'').slice(0,60),t:label||'?',head:String(x.t).slice(0,180),hj:typeof x.ja==='string'?x.ja.slice(0,200):'',v:Math.max(100,Math.min(5000,Math.round((+x.score||1)*80))),s:typeof x.first==='string'?x.first:null,n:news,p:prof,cat,sens:SENS.has(cat)||!!x.ng,d:Math.max(1,+x.d||1)};
+      const w={rank,g:xg,est:!!x.est,cap:!!x.cap,img:typeof x.img==='string'?x.img.slice(0,80):'',src:String(x.src||'').slice(0,60),t:label||'?',head:String(x.t).slice(0,180),hj:typeof x.ja==='string'?x.ja.slice(0,200):'',v:Math.max(100,Math.min(5000,Math.round((+x.score||1)*80))),s:typeof x.first==='string'?x.first:null,n:news,p:prof,cat,sens:SENS.has(cat)||!!x.ng,d:Math.max(1,+x.d||1)};
       c.w=[w];
       const old=slots.find(o=>o.c.code===c.code&&o.w&&o.w.t===w.t);
       const sl={c,p:[lon,lat],w,al:old?old.al:0,vis:1,out:false,swap:Infinity,pulse:0};
@@ -1743,7 +1760,7 @@ if(FEED==='parks'){
     if(first===null){first=v;return}
     if(v!==first){const go=()=>{if(B.phase==='idle')location.reload();else setTimeout(go,3000)};go()}}catch(e){}}
   chk();setInterval(chk,5*60e3);})();
-setTimeout(()=>{CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
+setTimeout(()=>{TRIVIA.load();setInterval(TRIVIA.load,30*60e3);CFG.init();PHOTO.load();setInterval(PHOTO.load,30*60e3);WX.load();setInterval(WX.load,10*60e3);QUAKE.poll();setInterval(QUAKE.poll,60e3);setInterval(DIGEST.check,5e3);
     const qs=location.search;if(/[?&]quaketest\b/.test(qs))setTimeout(QUAKE.test,9000);if(/[?&]digesttest\b/.test(qs))setTimeout(DIGEST.test,9000)},0);
 if(FEED==='parks')$('credit').hidden=false;
 setInterval(liveText,60e3);
@@ -1763,6 +1780,28 @@ function glitchFx(ms,out,then){
     requestAnimationFrame(step)};
   step();
 }
+/* 今日のトリビア：trivia.json（ウィキペディアの日付の記事から作る）を20秒ごとに入れ替え */
+const TRIVIA=(()=>{
+  let items=[],i=-1,timer=0,day='';
+  const KIND={event:['ON THIS DAY','この日のできごと'],day:['TODAY IS','今日は何の日'],birth:['BORN TODAY','この日の誕生日'],mine:['TRIVIA','トリビア']};
+  function show(){
+    if(!items.length)return;i=(i+1)%items.length;const x=items[i],k=KIND[x.kind]||KIND.mine;
+    const els=[$('tvKind'),$('tvText'),$('tvNote')];els.forEach(e=>e.classList.add('swap'));
+    setTimeout(()=>{$('tvKind').textContent=`${k[0]}${x.year?` · ${x.year}`:''}　${LANG==='ja'?k[1]:''}`;
+      $('tvText').textContent=x.kind==='birth'?`${x.year}年生まれ：${x.text}`:x.kind==='event'?`${x.year}年　${x.text}`:x.text;
+      $('tvNote').textContent=x.note||'';els.forEach(e=>e.classList.remove('swap'))},450);
+  }
+  async function load(){
+    try{const r=await fetch('trivia.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+      const list=(d.items||[]).filter(x=>x&&typeof x.text==='string').map(x=>({kind:String(x.kind||'mine'),year:+x.year||0,text:x.text.slice(0,200),note:typeof x.note==='string'?x.note.slice(0,140):''}));
+      if(!list.length)return;const fresh=d.date!==day;day=d.date;items=list;
+      const dt=String(d.date||'').slice(5).replace('-','.');$('tvDate').textContent=dt;
+      $('tvSrc').innerHTML=d.url&&/^https:\/\/ja\.wikipedia\.org\//.test(d.url)?`<a href="${d.url}" target="_blank" rel="noopener">Wikipedia</a>`:'';
+      $('trivia').hidden=false;if(fresh){i=-1;show();clearInterval(timer);timer=setInterval(show,20000)}
+    }catch(e){}
+  }
+  return{load};
+})();
 /* 左上のタブ */
 function goFeed(feed,genre){const q=new URLSearchParams(location.search);if(feed==='trends')q.delete('feed');else q.set('feed',feed);if(genre){q.set('genre',genre);try{localStorage.setItem('ng_genre',genre)}catch(e){}}else q.delete('genre');const qs=q.toString();location.search=qs?'?'+qs:''}
 function setGenre(g){
@@ -1773,7 +1812,7 @@ function setGenre(g){
 }
 function renderTabs(){
   document.querySelectorAll('#tabs .feedt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.feed===(FEED==='trends'?'trends':'news')));
-  const gt=$('genTabs');gt.hidden=FEED==='trends';if(gt.hidden)return;
+  const gt=$('genTabs');gt.hidden=FEED==='trends';document.documentElement.classList.toggle('tabs2',!gt.hidden);if(gt.hidden)return;
   gt.innerHTML=GENRES.map(([k,en,ja])=>`<button data-g="${k}" aria-pressed="${k===GENRE}">${en}${LANG==='ja'?`<small>${ja}</small>`:''}</button>`).join('')+(GENRE==='ent'?`<button data-g="parks" class="sub" aria-pressed="${FEED==='parks'}">▸ PARKS</button>`:'');
   gt.querySelectorAll('button').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g==='parks'){if(FEED==='parks'){goFeed('news','ent');return}if(reduce){goFeed('parks');return}SND.fx.static&&SND.fx.static(.85);glitchFx(750,false,()=>{try{sessionStorage.setItem('ng_glitch','1')}catch(e){}goFeed('parks')});return}setGenre(g)});
   const lab=document.querySelector('#ticker .lab');if(lab){const G=GENRES.find(x=>x[0]===GENRE);lab.textContent=GENRE==='all'?'NEWS':G[1]}

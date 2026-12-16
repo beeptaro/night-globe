@@ -43,6 +43,10 @@ jobs:
       - name: 急上昇ワードを取得
         run: python scripts/fetch_trends.py --out site/trends.json --previous prev.json
 
+      - name: 今日のトリビア（ウィキペディア日本語版の日付の記事）
+        continue-on-error: true
+        run: python scripts/fetch_trivia.py --out site/trivia.json
+
       - name: 国際ニュースを取得（Google ニュース日本語版）
         continue-on-error: true
         run: |
