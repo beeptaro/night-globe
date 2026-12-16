@@ -207,10 +207,11 @@ body.brief .head{opacity:.35}
 :root.th-led #dossier dd,:root.th-led #dossier dd.hl,:root.th-led #dossier dd.why{text-shadow:0 0 6px rgba(61,255,106,.45)}
 :root.th-led #dossier dd.big{color:#ff9900;text-shadow:0 0 8px rgba(255,153,0,.6)}
 :root.th-led #dossier dd.prof{color:#ffd400;text-shadow:0 0 5px rgba(255,212,0,.35)}
-:root.th-led #ticker .trk{color:#3dff6a;font-size:18px;font-weight:700;text-shadow:0 0 4px rgba(61,255,106,.8);-webkit-mask-image:radial-gradient(circle,#000 66%,transparent 74%);-webkit-mask-size:2.5px 2.5px;mask-image:radial-gradient(circle,#000 66%,transparent 74%);mask-size:2.5px 2.5px}
+:root.th-led #ticker .trk{color:#3dff6a;font-size:18px;font-weight:700;text-shadow:0 0 4px rgba(61,255,106,.8);-webkit-mask-image:radial-gradient(circle,#000 72%,rgba(0,0,0,.55) 80%);-webkit-mask-size:2.5px 2.5px;mask-image:radial-gradient(circle,#000 72%,rgba(0,0,0,.55) 80%);mask-size:2.5px 2.5px}
 :root.th-led #ticker{background:#000}
 :root.th-led #ticker .it b{color:#ff3b30}
-:root.th-led #ticker .it i{color:#ff9900}
+:root.th-led #ticker .it i{color:#ffd400;text-shadow:0 0 5px rgba(255,212,0,.7)}
+:root.th-led #ticker .it i.src{color:#ff9900;opacity:1;text-shadow:0 0 5px rgba(255,153,0,.7)}
 :root.th-led #ticker .lab{background:#ff3b30;color:#000}
 :root.th-led #rank li .w{color:#3dff6a}
 :root.th-led #rank li .c{color:#ffd400}
@@ -360,7 +361,8 @@ body.brief #tabs,body.satv #tabs{opacity:0;pointer-events:none}
 #ticker .it{margin-right:56px;cursor:pointer}
 #ticker .it:hover{color:var(--hi)}
 #ticker .it b{font:400 16px/30px "VT323",monospace;letter-spacing:.06em;color:var(--ph);margin-right:8px}
-#ticker .it i{font-style:normal;color:var(--dim);margin-right:8px}
+#ticker .it i{font-style:normal;color:var(--ink);margin-right:8px}
+#ticker .it i.src{color:var(--ph);opacity:.85;margin:0 0 0 10px}
 body.brief #ticker{opacity:.5}
 :root.tickv .foot{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 30px)}
 :root.tickv #sub{bottom:calc(clamp(110px,15vh,160px) + 26px)}
@@ -635,7 +637,7 @@ let GENRE='all';try{GENRE=localStorage.getItem('ng_genre')||'all'}catch(e){}
 {const q=(location.search.match(/[?&]genre=(all|finance|health|science|politics|ent|nature)\b/)||[])[1];if(q)GENRE=q}
 if(!GENRES.some(g=>g[0]===GENRE))GENRE='all';
 if(FEED==='parks')GENRE='ent';
-const FLASH_N=10;let NEWSLIST=[],flashLast=0;
+const FLASH_N=40;let NEWSLIST=[],flashLast=0;
 document.documentElement.classList.toggle('fn',FEED==='news');
 const slots=[];
 if(FEED==='trends')for(const c of C){
@@ -1564,8 +1566,8 @@ const SENS=new Set(['conflict','disaster','crime']);
 const CATC={conflict:'CONFLICT',tension:'TENSION',protest:'PROTEST',disaster:'DISASTER',crime:'CRIME',politics:'POLITICS',aid:'AID',economy:'ECONOMY',health:'HEALTH',science:'SCI/TECH',culture:'CULTURE',other:'NEWS'};
 function buildTicker(){
   const on=FEED==='news';document.documentElement.classList.toggle('tickv',on);if(!on)return;
-  const trk=$('tickTrk');const list=NEWSLIST.slice(0,15);
-  trk.innerHTML=list.map((x,i)=>`<span class="it" data-i="${i}"><b>${String(x.rank||i+1).padStart(2,'0')}</b>${x.t?`<i>${esc(x.t)}</i>`:''}${esc(LANG==='ja'?(x.hj||x.head):x.head)}${x.src?`<i style="margin-left:8px">${esc(x.src)}</i>`:''}</span>`).join('');
+  const trk=$('tickTrk');const list=NEWSLIST.slice(0,30);
+  trk.innerHTML=list.map((x,i)=>`<span class="it" data-i="${i}"><b>${String(x.rank||i+1).padStart(2,'0')}</b>${x.t?`<i>${esc(x.t)}</i>`:''}${esc(LANG==='ja'?(x.hj||x.head):x.head)}${x.src?`<i class="src">／${esc(x.src)}</i>`:''}</span>`).join('');
   requestAnimationFrame(()=>trk.style.setProperty('--tdur',Math.max(40,Math.round(trk.scrollWidth/70))+'s'));
 }
 $('tickTrk').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const x=NEWSLIST[+it.dataset.i];if(!x)return;if(x.slot&&slots.includes(x.slot)){wake();startBrief(x.slot,true)}else if(x.u)window.open(x.u,'_blank','noopener')});

@@ -42,7 +42,8 @@ FEEDS = {
     "nature": [("search", "(地震 OR 津波 OR 台風 OR 豪雨 OR 洪水 OR 噴火 OR 山火事 OR 大雪 OR 竜巻 OR 干ばつ OR 猛暑 OR 寒波 OR 気候変動 OR サイクロン OR ハリケーン) when:2d")],
 }
 CAT = {"all": "other", "politics": "politics", "finance": "economy", "science": "science", "health": "health", "ent": "culture", "nature": "disaster"}
-PER_GENRE = 15          # 1ジャンルで保存する件数（画面のフラッシュは上位10件）
+PER_GENRE = 30          # 1ジャンルで保存する件数
+TOP_EXTRA = 5           # 「主要」タブに各ジャンルの上位から足す件数（地図が寂しくならないように）
 MAX_AGE_H = 36
 
 # ---------------- 地名辞書 ----------------
@@ -320,6 +321,23 @@ def main():
                 if not loc.get("est") and loc["place"] not in ("日本",):
                     s["img"] = "ja:" + loc["place"]      # 写真（placeimg.py が Wikipedia から探す）
             stories.append(s)
+    # 「主要」タブ：主要ニュースに、各ジャンルの上位を足す（同じ見出しは除く）
+    have = {re.sub(r"\W+", "", s["t"])[:40] for s in stories if s["g"] == "all"}
+    rank = max([s["rank"] for s in stories if s["g"] == "all"] or [0])
+    extra = []
+    for g in FEEDS:
+        if g == "all":
+            continue
+        for s in [x for x in stories if x["g"] == g][:TOP_EXTRA]:
+            key = re.sub(r"\W+", "", s["t"])[:40]
+            if key in have:
+                continue
+            have.add(key)
+            rank += 1
+            e = dict(s, g="all", rank=rank, k="all|" + s["k"].split("|", 1)[1])
+            extra.append(e)
+    stories += extra
+    counts["all"] += len(extra)
     print("gnews: " + " / ".join(f"{g} {n}" for g, n in counts.items()))
     placed = sum(1 for s in stories if "lat" in s)
     print(f"gnews: 地図に置けた {placed}/{len(stories)}件")
