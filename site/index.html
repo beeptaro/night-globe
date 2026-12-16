@@ -276,6 +276,7 @@ body.brief .head{opacity:.35}
 <button id="bClose">[ CLOSE ]</button>
 <section id="cfg" aria-label="設定"><h3>CONFIG</h3>
 <div class="opt" role="group" aria-label="配色テーマ"><span>THEME</span><button data-theme="green" aria-pressed="true"><i class="sw" style="color:#39ff7a;background:#39ff7a"></i>GREEN</button><button data-theme="blue" aria-pressed="false"><i class="sw" style="color:#5cc4ff;background:#5cc4ff"></i>BLUE</button><button data-theme="white" aria-pressed="false"><i class="sw" style="color:#e2e8ec;background:#e2e8ec"></i>WHITE</button><button data-theme="led" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,#ff3b30 0 25%,#ff9900 25% 50%,#ffd400 50% 75%,#3dff6a 75%)"></i>LED</button><button data-theme="airport" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,#e8e8e0 0% 33%,#ffce28 33% 66%,#50c8ff 66% 100%)"></i>AIRPORT</button><button data-theme="terminal" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,#fb8b1e 0% 25%,#f5f5f5 25% 50%,#4af07a 50% 75%,#ff4040 75% 100%)"></i>TERMINAL</button><button data-theme="radar" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,#46ff96 0% 33%,#e8dc5a 33% 66%,#ff483c 66% 100%)"></i>RADAR</button><button data-theme="nvg" aria-pressed="false"><i class="sw" style="background:linear-gradient(90deg,#78ff5a 0% 50%,#ecffe2 50% 100%)"></i>NIGHT VISION</button></div>
+<div class="opt" role="group" aria-label="BGMの種類"><span>BGM</span><button data-bgm="room" aria-pressed="false">BRIEFING ROOM</button><button data-bgm="ambient" aria-pressed="false">AMBIENT</button><button data-bgm="datacenter" aria-pressed="false">DATA CENTER</button><button data-bgm="space" aria-pressed="false">DEEP SPACE</button><small style="color:var(--dim);font-size:12px">右下の AUDIO を AMBIENT にすると流れます</small></div>
 <div class="opt"><span>LANG</span><button id="cfgLang" aria-pressed="false">JA</button><small style="color:var(--dim);font-size:12px">EN＝地名・解説・字幕を英語で（検索ワードとニュース見出しは原文のまま）</small></div>
 <div class="opt" role="group" aria-label="表示モード"><span>MODE</span><button data-mode="auto" aria-pressed="true">AUTO BRIEFING</button><button data-mode="overview" aria-pressed="false">OVERVIEW</button><button data-mode="manual" aria-pressed="false">MANUAL</button><small id="cfgModeNote" style="color:var(--dim);font-size:12px"></small></div>
 <div class="opt"><span>RANK LABEL</span><button id="cfgRankL" aria-pressed="false">ON MAP</button><small style="color:var(--dim);font-size:12px">LIST＝国名は地図に出さず、ランキングの下に一覧で</small></div>
@@ -831,6 +832,8 @@ const CFG=(()=>{
     $('cfgNight').onclick=()=>{nightAuto=!nightAuto;try{localStorage.setItem('ng_night',nightAuto?'1':'0')}catch(e){}nightBtn();nightTick()};nightBtn();nightTick();
     setInterval(nightTick,60e3);setInterval(shift,180e3);
     document.querySelectorAll('#cfg [data-theme]').forEach(b=>b.onclick=()=>theme(b.dataset.theme,true));
+    const bgmB=()=>document.querySelectorAll('#cfg [data-bgm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bgm===SND.style));
+    document.querySelectorAll('#cfg [data-bgm]').forEach(b=>b.onclick=()=>{SND.setStyle(b.dataset.bgm);bgmB()});bgmB();
     $('cfgCloud').onclick=()=>{CLOUD.on=!CLOUD.on;cloudBtn()};cloudBtn();
   }
   let start='green';try{start=localStorage.getItem('ng_theme')||'green'}catch(e){}
@@ -2130,8 +2133,89 @@ const SND=(()=>{
     ambBus=ac.createGain();ambBus.gain.value=0;ambBus.connect(master);ambBus.connect(verb);
     sfxBus=ac.createGain();sfxBus.gain.value=.55;sfxBus.connect(master);sfxBus.connect(verb);
   }
+  /* BGM の種類（CONFIG > BGM）。どれもその場で合成する */
+  const STYLES=['room','ambient','datacenter','space'];
+  let style='room';try{const v=localStorage.getItem('ng_bgm');if(STYLES.includes(v))style=v}catch(e){}
+  {const q=(location.search.match(/[?&]bgm=(room|ambient|datacenter|space)\b/)||[])[1];if(q)style=q}
+  let timers=[];
+  const later=(fn,ms)=>{const id=setTimeout(fn,ms);timers.push(id);if(timers.length>40)timers=timers.slice(-40);return id};
+  const osc=(type,f,dest,det=0)=>{const o=ac.createOscillator();o.type=type;o.frequency.value=f;o.detune.value=det;o.connect(dest);o.start();ambNodes.push(o);return o};
+  const gainTo=(v,dest)=>{const g=ac.createGain();g.gain.value=v;g.connect(dest);return g};
+  const panTo=(v,dest)=>{if(!ac.createStereoPanner)return dest;const p=ac.createStereoPanner();p.pan.value=v;p.connect(dest);return p};
+  function lfoOn(param,rate,depth){const l=ac.createOscillator(),g=ac.createGain();l.frequency.value=rate;g.gain.value=depth;l.connect(g);g.connect(param);l.start();ambNodes.push(l);return l}
+  function noiseLoop(dest,sec=6){const n=ac.createBufferSource();n.buffer=noiseBuf(sec);n.loop=true;n.connect(dest);n.start();ambNodes.push(n);return n}
+  function whiteBuf(sec){const n=ac.sampleRate*sec|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;return b}
+  function delayTo(dest,time,fb,mix){const d=ac.createDelay(2),f=ac.createGain(),m=ac.createGain(),lp=ac.createBiquadFilter();d.delayTime.value=time;f.gain.value=fb;m.gain.value=mix;lp.type='lowpass';lp.frequency.value=2400;d.connect(lp);lp.connect(f);f.connect(d);d.connect(m);m.connect(dest);return d}
+
+  /* AMBIENT：やわらかい和音の持続音に、鐘のような音がぽつぽつ */
+  function startAmbientStyle(){
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;const pg=gainTo(.14,ambBus);lp.connect(pg);
+    lfoOn(pg.gain,.05,.035);
+    const pads=[130.81,196,261.63,329.63].map((f,i)=>osc(i%2?'triangle':'sine',f,lp,i*3-4));
+    const ROOTS=[[130.81,196,261.63,329.63],[110,164.81,220,261.63],[87.31,130.81,174.61,220],[98,146.83,196,246.94]];let ri=0;
+    const move=()=>{if(!ambNodes.length)return;ri=(ri+1)%ROOTS.length;const t=ac.currentTime;pads.forEach((o,i)=>o.frequency.setTargetAtTime(ROOTS[ri][i],t,4));later(move,36000+Math.random()*12000)};
+    later(move,30000);
+    const dl=delayTo(ambBus,.62,.42,.5);
+    const SC=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
+    const bell=()=>{if(!ambNodes.length)return;const t=ac.currentTime,f=SC[Math.random()*SC.length|0]*(Math.random()<.3?.5:1);
+      const c=ac.createOscillator(),m=ac.createOscillator(),mg=ac.createGain(),g=ac.createGain(),out=panTo(Math.random()*1.4-.7,ambBus);
+      c.type='sine';c.frequency.value=f;m.type='sine';m.frequency.value=f*2.01;mg.gain.setValueAtTime(f*.9,t);mg.gain.exponentialRampToValueAtTime(1,t+3);
+      m.connect(mg);mg.connect(c.frequency);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.065,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+4.5);
+      c.connect(g);g.connect(out);g.connect(dl);c.start(t);m.start(t);c.stop(t+4.6);m.stop(t+4.6);
+      later(bell,2200+Math.random()*5500)};
+    later(bell,1500);
+  }
+
+  /* DATA CENTER：電源のうなり、ファンの風、ディスクの読み書き音、静かな電子音の刻み */
+  function startDataCenter(){
+    const hl=ac.createBiquadFilter();hl.type='lowpass';hl.frequency.value=320;const hg=gainTo(.15,ambBus);hl.connect(hg);
+    osc('sine',50,hl);const h2=osc('sine',100,gainTo(.5,hl));osc('triangle',150,gainTo(.18,hl));
+    const fb=ac.createBiquadFilter();fb.type='bandpass';fb.frequency.value=700;fb.Q.value=.5;const fg=gainTo(.12,ambBus);fb.connect(fg);noiseLoop(fb,8);lfoOn(fg.gain,.11,.025);
+    const air=ac.createBiquadFilter();air.type='highpass';air.frequency.value=2600;const ag=gainTo(.012,ambBus);air.connect(ag);
+    const wn=ac.createBufferSource();wn.buffer=whiteBuf(4);wn.loop=true;wn.connect(air);wn.start();ambNodes.push(wn);
+    const whine=osc('sine',1240,gainTo(.0035,ambBus));lfoOn(whine.frequency,.3,3);
+    /* ディスクのカリカリ音 */
+    const seek=()=>{if(!ambNodes.length)return;const t0=ac.currentTime,n=2+Math.random()*7|0,out=panTo(Math.random()*1.2-.6,ambBus);
+      for(let i=0;i<n;i++){const t=t0+i*(.018+Math.random()*.05),s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=whiteBuf(.01);b.type='bandpass';b.frequency.value=2200+Math.random()*1600;b.Q.value=3;
+        g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.01);s.connect(b);b.connect(g);g.connect(out);s.start(t)}
+      later(seek,800+Math.random()*4200)};
+    later(seek,600);
+    /* 静かな刻み（104BPM・Aマイナーペンタ、小節ごとに組み替え） */
+    const dl=delayTo(ambBus,.433,.38,.35);
+    const SC=[220,261.63,293.66,329.63,392,440,523.25];const step=60/104/4;let pat=null,bars=0,nextT=ac.currentTime+.5;
+    const mkPat=()=>Array.from({length:16},(_,i)=>Math.random()<(i%4===0?.7:i%2?.25:.45)?SC[Math.random()*SC.length|0]:0);
+    const bar=()=>{if(!ambNodes.length)return;if(!pat||bars%4===0)pat=mkPat();bars++;
+      for(let i=0;i<16;i++){const t=nextT+i*step,f=pat[i];
+        if(i===0||i===8){const k=ac.createOscillator(),kg=ac.createGain();k.frequency.setValueAtTime(90,t);k.frequency.exponentialRampToValueAtTime(42,t+.18);kg.gain.setValueAtTime(.14,t);kg.gain.exponentialRampToValueAtTime(.001,t+.25);k.connect(kg);kg.connect(ambBus);k.start(t);k.stop(t+.3)}
+        if(!f)continue;const o=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain();o.type='square';o.frequency.value=f;lp.type='lowpass';lp.Q.value=4;
+        lp.frequency.setValueAtTime(2200,t);lp.frequency.exponentialRampToValueAtTime(300,t+.18);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.005);g.gain.exponentialRampToValueAtTime(.0008,t+.22);
+        o.connect(lp);lp.connect(g);g.connect(ambBus);g.connect(dl);o.start(t);o.stop(t+.25)}
+      nextT+=16*step;later(bar,Math.max(50,(nextT-ac.currentTime-.4)*1000))};
+    bar();
+  }
+
+  /* DEEP SPACE：とても低いうねり、遠くの高い倍音、ときどき無線のノイズとビーコン */
+  function startSpace(){
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=220;const g=gainTo(.2,ambBus);lp.connect(g);
+    osc('sine',41.2,lp);osc('sine',41.5,lp);osc('triangle',61.74,gainTo(.5,lp));lfoOn(lp.frequency,.02,90);
+    const hg=gainTo(.006,ambBus);[1760,2217.46,2637.02,3322.44].forEach((f,i)=>{const o=osc('sine',f,panTo(i/2-.75,hg));lfoOn(o.frequency,.07+i*.03,4)});lfoOn(hg.gain,.04,.004);
+    const sw=ac.createBiquadFilter();sw.type='bandpass';sw.Q.value=1.2;sw.frequency.value=600;const sg=gainTo(.05,ambBus);sw.connect(sg);noiseLoop(sw,8);lfoOn(sw.frequency,.03,450);lfoOn(sg.gain,.05,.03);
+    const radio=()=>{if(!ambNodes.length)return;const t=ac.currentTime,d=1.2+Math.random()*1.8,s=ac.createBufferSource(),b=ac.createBiquadFilter(),gg=ac.createGain();
+      s.buffer=whiteBuf(d);b.type='bandpass';b.Q.value=6;b.frequency.setValueAtTime(900+Math.random()*1200,t);b.frequency.linearRampToValueAtTime(600+Math.random()*2000,t+d);
+      gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(.04,t+.3);gg.gain.linearRampToValueAtTime(0,t+d);s.connect(b);b.connect(gg);gg.connect(panTo(Math.random()*1.6-.8,ambBus));s.start(t);
+      if(Math.random()<.6){const code=Array.from({length:3+Math.random()*5|0},()=>Math.random()<.5?.07:.2);let tt=t+d*.4;
+        for(const len of code){const o=ac.createOscillator(),og=ac.createGain();o.frequency.value=820;og.gain.setValueAtTime(0,tt);og.gain.linearRampToValueAtTime(.018,tt+.005);og.gain.setValueAtTime(.018,tt+len);og.gain.linearRampToValueAtTime(0,tt+len+.01);o.connect(og);og.connect(ambBus);o.start(tt);o.stop(tt+len+.02);tt+=len+.08}}
+      later(radio,12000+Math.random()*20000)};
+    later(radio,6000);
+  }
+  function setStyle(v){if(!STYLES.includes(v))return;style=v;try{localStorage.setItem('ng_bgm',v)}catch(e){}
+    if(ac&&ambNodes.length){const t=ac.currentTime;ambBus.gain.cancelScheduledValues(t);ambBus.gain.setValueAtTime(ambBus.gain.value,t);ambBus.gain.linearRampToValueAtTime(0,t+.6);
+      setTimeout(()=>{stopAmbient();startAmbient();const t2=ac.currentTime;ambBus.gain.cancelScheduledValues(t2);ambBus.gain.setValueAtTime(0,t2);ambBus.gain.linearRampToValueAtTime(1,t2+2)},700)}}
   function startAmbient(){
     if(ambNodes.length)return;
+    if(style==='ambient'){startAmbientStyle();return}
+    if(style==='datacenter'){startDataCenter();return}
+    if(style==='space'){startSpace();return}
     const t=ac.currentTime;
     /* 低いドローン */
     const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=380;lp.Q.value=.7;
@@ -2147,7 +2231,7 @@ const SND=(()=>{
     ns.connect(bp);bp.connect(ng);ng.connect(ambBus);ns.start();ambNodes.push(ns,nl);
     chord();blip();
   }
-  function stopAmbient(){for(const n of ambNodes){try{n.stop()}catch(e){}}ambNodes=[];clearTimeout(chordTimer);clearTimeout(blipTimer)}
+  function stopAmbient(){for(const n of ambNodes){try{n.stop()}catch(e){}}ambNodes=[];clearTimeout(chordTimer);clearTimeout(blipTimer);timers.forEach(clearTimeout);timers=[]}
   /* ゆっくり移り変わる和音 */
   const CHORDS=[[220,261.6,329.6,493.9],[174.6,220,261.6,329.6],[146.8,174.6,220,329.6],[164.8,246.9,329.6,370],[196,246.9,293.7,440]];
   let ci=0;
@@ -2273,7 +2357,7 @@ const SND=(()=>{
     g.gain.linearRampToValueAtTime(.8,t+2);
     return{synth:true};
   }
-  return{cycle,setVol,fx,get vol(){return vol},label,scene,sceneOff,fieldFor};
+  return{cycle,setVol,fx,get vol(){return vol},label,scene,sceneOff,fieldFor,setStyle,get style(){return style}};
 })();
 $('bAudio').onclick=()=>SND.cycle();
 $('vol').value=Math.round(SND.vol*100);
