@@ -28,19 +28,25 @@ LOCAL_BIZ = re.compile("(?<!日本)経済新聞")          # みんなの経済�
 PR_SRC = re.compile("PR ?TIMES|アットプレス|@ ?Press|ValuePress|ドリームニュース|共同通信PR|プレスリリース|商工会議所|公明党|自民党|自由民主党|立憲|共産党|維新の会|"
                     "不動産|SUUMO|HOME'S|求人|Indeed|じゃらん|るるぶ|Walker|ウォーカー|女子旅|SASARU|domingo|食べログ|ホットペッパー|ぐるなび|ファッションプレス|アソビュー|イープラス|ぴあ|Peatix|note", re.I)
 PR_WORD = re.compile("セミナー|ウェビナー|キャンペーン|プレゼント|クーポン|割引|セール|福袋|お得|おすすめ|オススメ|厳選|[0-9０-９]+選|ランキング|新発売|発売開始|販売開始|先行予約|予約受付|受付中|受付開始|申込|"
-                     "参加者募集|出展|初出店|新店|ポップアップ|POP ?UP|コラボ|限定メニュー|食べ放題|スイーツ|グルメ|ギフト|手土産|ビュッフェ|アフタヌーンティー|求人|採用情報|資料請求|モニター|無料体験|お知らせ|のご案内|ごあいさつ", re.I)
+                     "参加者募集|出展|初出店|新店|ポップアップ|POP ?UP|コラボ|限定メニュー|食べ放題|スイーツ|グルメ|ギフト|手土産|ビュッフェ|アフタヌーンティー|求人|採用情報|資料請求|モニター|無料体験|お知らせ|のご案内|ごあいさつ|オープン|ランチ|カフェ|専門店|レジデンス|メニュー", re.I)
+PR_HEAD = re.compile(r"^\W*(プレスリリース|PR|ＰＲ|広告|AD|提供)\W|PR TIMES|（PR）|\[PR\]", re.I)      # 新聞社のサイトに載る配信記事もこれで分かる
+SHOWBIZ = re.compile("2ショット|２ショット|共演|アイドル|写真集|ドラマ|主演|女優|俳優|ファンミ|トリビュート|アルバム|推し|熱愛|インスタ")
+PREF = {"sapporo": "北海道|石狩|道内", "sendai": "宮城", "tokyo": "都内|都知事|都議|23区|２３区", "yokohama": "神奈川|みなとみらい", "nagoya": "愛知", "kyoto": "府内|府知事|府警",
+        "osaka": "府内|府知事|府警|梅田|難波|なんば|中之島", "kobe": "兵庫|三宮", "hiroshima": "県内|県警", "fukuoka": "博多|天神|県警", "naha": "沖縄|県内"}
 
 
 def pr_level(x):
     """宣伝らしさ。0=なし 1=すこし 2以上=宣伝とみなす"""
-    return 2 * bool(PR_SRC.search(x["src"])) + min(2, len(set(PR_WORD.findall(x["t"]))))
+    return 4 * bool(PR_HEAD.search(x["t"])) + 2 * bool(PR_SRC.search(x["src"])) + min(2, len(set(PR_WORD.findall(x["t"]))))
 
 
-def score(x, i, now):
+def score(x, i, now, near):
     press = bool(PRESS.search(x["src"])) and not LOCAL_BIZ.search(x["src"])
     s = -.35 * i + 3 * press - 2.5 * pr_level(x) + min(2, .7 * len(x["rel"]))
     if x["pub"]:
         s -= min(3, max(0, (now - x["pub"]).total_seconds() / 3600 - 12) / 8)      # 半日を過ぎたら少しずつ下げる
+    s += 2 * bool(near.search(x["t"]))                       # その街の話かどうか
+    s -= 1.8 * bool(SHOWBIZ.search(x["t"])) + 3 * (len(re.sub(r"\W+", "", x["t"])) < 13) + 1 * x["t"].startswith("【写真")   # 芸能・見出しになっていない題
     if INC.search(x["t"]):
         s += .5
     return s
@@ -55,14 +61,14 @@ def similar(a, b, city):
     return len(a & b) / (min(len(a), len(b)) or 1) > .34
 
 
-def select(items, used, city, now):
+def select(items, used, city, now, pref=""):
     """点の高い順に、似た話題と同じ媒体への偏りを避けて選ぶ。宣伝は記事が3本に足りないときだけ使う"""
-    pool, seen = [], set()
+    pool, seen, near = [], set(), re.compile(city + ("|" + pref if pref else ""))
     for i, x in enumerate(items):
         k = key(x["t"])
         if k in used or k in seen:
             continue
-        seen.add(k); pool.append([score(x, i, now), x])
+        seen.add(k); pool.append([score(x, i, now, near), x])
     got = []
     while pool and len(got) < KEEP:
         def adj(p):
@@ -112,7 +118,7 @@ def main():
                 print(f"[warn] {c['ja']}: {e}", file=sys.stderr)
             time.sleep(.5)
         got = []
-        for x in select(items, used, c["ja"], now):
+        for x in select(items, used, c["ja"], now, PREF.get(c["id"], "")):
             used.add(key(x["t"]))       # 全国ニュースが複数の都市に出たら、先の都市だけに載せる
             got.append({"t": x["t"], "u": x["u"], "src": x["src"], "first": x["pub"].strftime("%Y-%m-%dT%H:%M:%SZ") if x["pub"] else None,
                         **({"inc": True} if INC.search(x["t"]) or (ng and ng.search(x["t"].lower())) else {})})
