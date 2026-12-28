@@ -3,3 +3,4 @@ site/trends.json
 .DS_Store
 site/news.json
 site/parks.json
+site/japan/jpnews.json

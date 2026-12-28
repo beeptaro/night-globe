@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGNAL ROOM 国内ニュース</title>
+<meta name="claude:search" content="A green-phosphor briefing screen for domestic Japanese news. A wireframe map of Japan picks one major city at a time, dives into a light 3D box model of its downtown built from open data, types out three local headlines, then climbs back to the map and moves on. Made to be left running in the background, like a mission-control or special-forces briefing display.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap">
+<style>
+:root{color-scheme:dark;--fl:"VT323","DotGothic16",monospace;--fj:"DotGothic16","VT323",monospace;--phr:57,255,122;--hir:214,255,225;--dimr:87,194,126;--bgr:1,8,5;--ph:rgb(var(--phr));--hi:rgb(var(--hir));--dim:rgb(var(--dimr));--bg:rgb(var(--bgr));--line:rgba(var(--phr),.32)}
+/* 色は本体のテーマと同じ値 */
+:root.th-white{--phr:226,232,236;--hir:255,255,255;--dimr:140,148,154;--bgr:6,7,8}
+:root.th-airport{--phr:232,232,224;--hir:255,206,40;--dimr:140,144,150;--bgr:8,9,11}
+:root.th-terminal{--phr:251,139,30;--hir:245,245,245;--dimr:190,120,40;--bgr:3,2,0}
+:root.th-radar{--phr:56,226,214;--hir:232,220,90;--dimr:60,150,156;--bgr:0,12,20}
+:root.th-led{--phr:255,153,0;--hir:61,255,106;--dimr:190,115,10;--bgr:3,2,0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ph);font:20px/1.3 var(--fl);overflow:hidden;text-shadow:0 0 6px rgba(var(--phr),.35)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#gl.drag{cursor:grabbing}
+#ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#ov line{stroke:var(--ph);stroke-width:1;opacity:.6}
+#ov .rt{fill:none;stroke:var(--hi);stroke-width:1.5}
+.lb{position:fixed;left:0;top:0;pointer-events:none;white-space:nowrap;font:15px/1.15 var(--fj);color:var(--hi);background:rgba(var(--bgr),.72);padding:3px 7px;border-left:2px solid var(--ph)}
+.lb b{font:400 18px/1 var(--fl);color:var(--ph);margin-left:7px}
+#crt{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.5) 100%)}
+.ui{position:fixed;transition:opacity 1.2s ease}
+body.calm .hide{opacity:0;pointer-events:none}
+body.calm #gl{cursor:none}
+#stat{left:24px;top:18px;font-size:20px;color:var(--dim)}
+#stat b{display:block;font:400 clamp(28px,3vw,42px)/1.05 var(--fl);color:var(--hi);text-shadow:0 0 12px rgba(var(--phr),.7);letter-spacing:.03em}
+</style>
+<canvas id="gl" tabindex="0" aria-label="日本の都市の3Dモデル。ドラッグで回転、ホイールで拡大"></canvas>
+<svg id="ov" aria-hidden="true"></svg><div id="lbs"></div><div id="crt"></div>
+<div class="ui" id="stat"><b id="stT">SIGNAL ROOM</b><span id="stS">国内回線に接続中</span></div>
+<style>
+body:not(.inmap) .pin:not(.on){visibility:hidden}
+.pin,#mk{position:fixed;left:0;top:0;pointer-events:none;white-space:nowrap;font:17px/1.5 var(--fj);color:var(--ph);opacity:0;text-shadow:0 0 5px var(--bg),0 0 3px var(--bg)}
+.pin.on{color:var(--hi);text-shadow:0 0 10px var(--ph)}
+#mk{color:var(--hi);background:rgba(var(--bgr),.72);padding:1px 8px;border-left:2px solid var(--ph);transition:opacity .5s}
+#ov .dt{fill:var(--hi)}#ov .dt.no{fill:var(--bg);stroke:var(--ph);stroke-width:1.5}
+#cl{left:24px;top:104px;display:flex;flex-direction:column;align-items:stretch;background:rgba(var(--bgr),.62)}
+#cl button{font:17px/1.2 var(--fj);color:var(--dim);background:none;border:0;border-left:2px solid var(--line);padding:5px 12px;min-height:30px;cursor:pointer;text-align:left}
+#cl button.no{opacity:.62}#cl button:hover{color:var(--hi)}#cl button.on{color:var(--hi);border-color:var(--hi);opacity:1;text-shadow:0 0 9px var(--ph)}
+#dos{right:24px;top:50%;width:min(400px,calc(100% - 32px));transform:translate(20px,-50%);opacity:0;pointer-events:none;transition:opacity .4s,transform .4s;background:rgba(var(--bgr),.88);border:1px solid var(--ph);box-shadow:0 0 22px rgba(var(--phr),.2),inset 0 0 30px rgba(var(--phr),.05)}
+#dos.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}
+#dos .dh{display:flex;justify-content:space-between;padding:5px 14px;background:var(--ph);color:var(--bg);text-shadow:none}
+#dos h2{font:400 26px/1.42 var(--fj);margin:14px 14px 0;color:var(--hi);text-shadow:0 0 8px rgba(var(--phr),.5);overflow-wrap:anywhere}#dG{visibility:hidden}
+#dM{margin:8px 14px 0;font:15px/1.4 var(--fj);color:var(--dim);min-height:21px}
+#dA{display:inline-block;margin:4px 14px 0;font:15px/2 var(--fj);color:var(--ph)}#dA[hidden]{display:none}
+#dO{list-style:none;margin:12px 14px 0;padding:8px 0;border-top:1px dashed var(--line)}
+#dO button{display:block;width:100%;text-align:left;font:15px/1.5 var(--fj);color:var(--dim);background:none;border:0;padding:5px 0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dO .on button{color:var(--ph)}#dO button::before{content:"・"}#dO .on button::before{content:"＞"}
+#dD{margin:0 14px 10px;font:14px/1.4 var(--fj);color:var(--dim)}#dD:empty{display:none}
+#smp{left:50%;top:18px;transform:translateX(-50%);font:15px/1.4 var(--fj);color:var(--bg);background:var(--hi);padding:2px 12px;text-shadow:none}#smp[hidden]{display:none}
+</style>
+<nav class="ui hide" id="cl" aria-label="都市"></nav><div id="mk"></div><div class="ui" id="smp" hidden>見出しは見本です</div>
+<section class="ui" id="dos" aria-live="off"><div class="dh"><span id="dK"></span><span id="dN"></span></div><h2><span id="dT"></span><span id="dG"></span></h2><div id="dM"></div><a id="dA" target="_blank" rel="noopener" hidden>記事を読む</a><ul id="dO"></ul><p id="dD"></p></section>
+<style>
+#clk{left:24px;bottom:22px;border:1px solid var(--line);background:rgba(var(--bgr),.78);padding:4px 12px;font-size:34px;line-height:1;color:var(--ph);font-variant-numeric:tabular-nums}
+#clk small{font-size:18px;color:var(--dim);margin-right:10px}
+#btn{right:24px;bottom:30px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#btn button{font:20px var(--fl);color:var(--ph);background:rgba(var(--bgr),.78);border:1px solid var(--line);min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
+#btn button:hover,#btn button[aria-pressed=true]{background:var(--ph);color:var(--bg);text-shadow:none}
+button:focus-visible,a:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+#cr{right:24px;bottom:5px;font:13px/1.4 var(--fj);color:var(--dim)}#cr a{color:inherit}
+#gli{position:fixed;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(to bottom,rgba(var(--phr),.55) 0 2px,rgba(var(--bgr),.9) 2px 7px)}
+@media(max-width:720px){#stat{left:16px;top:12px}#cl{display:none}#smp{top:auto;bottom:92px;left:auto;right:16px;transform:none}#dos,#dos.on{top:auto;bottom:142px;right:16px;transform:none}#dos h2{font-size:21px;margin-top:10px}#dO{display:none}#dM,#dA{margin-bottom:8px}#clk{left:16px;bottom:92px;font-size:26px}#btn{left:16px;right:16px;bottom:42px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#btn button{padding:0;font-size:18px}#cr{left:16px;right:16px;bottom:4px;font-size:11px}}
+</style>
+<div class="ui" id="clk" role="timer"><small>JST</small><span id="clt">--:--:--</span></div>
+<div class="ui hide" id="btn"><button id="bNext">NEXT</button><button id="bPause" aria-pressed="false">PAUSE</button><button id="bCol">COLOR</button></div>
+<div class="ui" id="cr">建物：<a href="https://www.mlit.go.jp/plateau/">国土交通省 PLATEAU（2020年度）</a>／<a href="https://github.com/indigo-lab/plateau-lod2-mvt">indigo-lab</a>・<a href="https://huggingface.co/datasets/codepawl/plateau-city-glb">CodePawl</a>（CC BY 4.0）を加工　地図：地球地図日本（国土地理院）</div>
+<div id="gli"></div>
+<script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
+<script src="japan.js"></script>
+</body>
+</html>

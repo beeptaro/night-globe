@@ -54,6 +54,14 @@ jobs:
           curl -fsSL --max-time 20 "$url" -o prev_news.json || echo '{}' > prev_news.json
           python scripts/fetch_gnews.py --out site/news.json --previous prev_news.json
 
+      - name: 国内ニュースを取得（主要都市ごと）
+        continue-on-error: true
+        run: |
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/japan/jpnews.json"
+          curl -fsSL --max-time 20 "$url" -o prev_jpnews.json || echo '{}' > prev_jpnews.json
+          cp prev_jpnews.json site/japan/jpnews.json
+          python scripts/fetch_jpnews.py --cities site/japan/cities.json --out site/japan/jpnews.json --previous prev_jpnews.json
+
       - name: テーマパークの開園状況とニュースを取得
         continue-on-error: true
         run: |

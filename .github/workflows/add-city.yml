@@ -1,0 +1,33 @@
+name: 都市の建物データを追加
+
+on:
+  workflow_dispatch:
+    inputs:
+      cities:
+        description: "都市のid（空白区切り。site/japan/cities.json にあるもの）"
+        default: "sendai kyoto kobe hiroshima fukuoka naha"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scipy shapely mapbox-vector-tile pmtiles
+      - name: PLATEAUの建物を箱型に変換
+        env:
+          CITIES: ${{ inputs.cities }}
+          CITY_DIR: site/japan
+        run: python scripts/build_box.py $CITIES || echo "::warning::作れなかった都市があります"
+      - name: 保存
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/japan
+          git diff --cached --quiet || (git commit -m "都市の建物データを追加" && git push)

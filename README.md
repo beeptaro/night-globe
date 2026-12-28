@@ -13,6 +13,16 @@
 - `site/index.html` … 地球儀本体。`trends.json` を5分ごとに読み直す（取得できないときは内蔵のサンプルで表示）
 - `scripts/ng_words.txt` … 事件・事故・訃報などを光らせないための除外語リスト。1行1語で追記できます
 
+## 国内ニュース版（`/japan/`・制作中）
+
+日本の主要都市へ順に降りて、都市ごとの見出しを出すページ。
+
+- `site/japan/cities.json` … 都市の一覧（位置・目印の建物・地図の名札の位置）
+- `site/japan/data/<都市>.json` … 箱だけの軽い建物データ。`data: true` の都市だけ街が立ち上がる
+- `scripts/fetch_jpnews.py` … 都市ごとの見出し（Google ニュース）。`update.yml` から実行
+- `scripts/build_box.py` … 建物データの変換。Actions の「都市の建物データを追加」から都市idを指定して実行できる
+- 建物の出典：国土交通省 PLATEAU（CC BY 4.0）／地図：地球地図日本（国土地理院）
+
 ## 最初の一回だけやること
 
 1. GitHub の **Settings → Pages → Build and deployment → Source** を **GitHub Actions** にする
