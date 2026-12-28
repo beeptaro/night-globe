@@ -197,15 +197,16 @@ function blend(a,b,k){let da=(b.az-a.az)%TAU;if(da>Math.PI)da-=TAU;if(da<-Math.P
 /* ---------- 都市と見出し ---------- */
 const JAPAN={lo:136.6,la:36.3,D:1.56},SPACE={lo:75,la:22,D:3.7},LOW=1.0055,REGION=1.05;
 let LIST=[],NEWS={},SAMPLE=false,UPD=null,ci=-1,cur=null,from=SPACE,P='map',pt=0,T=0,paused=false,glitch=0,growT=99,waveT=0,SHOTS=[],si=0,sT=0,prev=null,user=null,userT=0,story=-1,loading={},first=true;
-const stories=c=>(NEWS[c.id]||[]).filter(x=>!x.ng).slice(0,3);
+const stories=c=>(NEWS[c.id]||[]).slice(0,3);
 const DUR={story:11,dive:4.6};
 const mapLen=()=>first?9:6.2;
 function preload(c){if(!c.data||loading[c.id])return;loading[c.id]=fetch(`data/${c.id}.json`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).catch(()=>{delete loading[c.id];return null})}
 function pick(i,at){ci=(i+LIST.length)%LIST.length;cur=LIST[ci];preload(cur);if(at)from=at;P='map';pt=0;user=null;prev=null;panel();list()}
 const hasCity=()=>CITY&&cur&&CITY.id===cur.id;
+const WIDE=(az,d,el)=>t=>cam(0,0,20,az+t*2,el,d-t*9);
 function plan(){
   const mk=m=>{const d=Math.max(330,m.h*2.7,Math.sqrt(m.a)*2.9),b=bestView(m,d);return t=>cam(m.x,m.y,m.h*.42,b.az+b.dir*t*2.6,b.el,d-t*4)};
-  const over=(az,d,el)=>t=>cam(0,0,20,az+t*2,el,d-t*9);
+  const over=WIDE;
   const rev=t=>{const k=ease(cl(t/9));return cam(0,mix(40,0,k),mix(0,20,k),180+k*30+t*.6,mix(87.5,28,k),Math.exp(mix(Math.log(5200),Math.log(1500),k)))};
   const ms=[...MARKS].sort((a,b)=>b.h-a.h);SHOTS=[rev,ms[0]?mk(ms[0]):over(140,1300,22),ms[1]?mk(ms[1]):over(320,1200,18)].map((c,i)=>({cam:c,mark:i&&ms[i-1]?MARKS.indexOf(ms[i-1])+1:0}));
 }
@@ -222,7 +223,7 @@ async function enter(){
   pt=0;si=0;sT=0;prev=null;story=-1;show(0);
 }
 function leave(){const at={lo:cur.lon,la:cur.lat,D:P==='city'?1.02:REGION};if(P==='city')glitch=1;growT=99;first=false;pick(ci+1,at);let n=LIST[(ci+1)%LIST.length];setTimeout(()=>preload(n),2500)}
-function show(i){const n=Math.max(1,stories(cur).length);if(i>=n){leave();return}story=i;if(P==='city'&&i&&SHOTS[i]){prev={s:SHOTS[si],t:sT};si=i;sT=0;waveT=0}pt=0;panel()}
+function show(i){const n=Math.max(1,stories(cur).length);if(i>=n){leave();return}story=i;if(P==='city'&&i&&SHOTS[i]){if((stories(cur)[i]||{}).inc)SHOTS[i]={cam:WIDE(150+i*85,1450,24),mark:0};/* 事件・事故のときは特定のビルを光らせない */prev={s:SHOTS[si],t:sT};si=i;sT=0;waveT=0}pt=0;panel()}
 function curCam(){const s=SHOTS[si];let c=s.cam(sT);if(prev){const k=cl(sT/4.4);if(k<1)c=blend(prev.s.cam(prev.t+sT),c,ease(k));else prev=null}return c}
 
 /* ---------- 文字 ---------- */
