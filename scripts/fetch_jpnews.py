@@ -66,7 +66,7 @@ def select(items, used, city, now, pref=""):
     pool, seen, near = [], set(), re.compile(city + ("|" + pref if pref else ""))
     for i, x in enumerate(items):
         k = key(x["t"])
-        if k in used or k in seen:
+        if k in used or k in seen or len(k) < 9:       # 「名古屋・西区」のような中身のない題は使わない
             continue
         seen.add(k); pool.append([score(x, i, now, near), x])
     got = []
