@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SIGNAL ROOM // WORLD SEARCH BRIEFING</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="claude:search" content="A green-phosphor briefing terminal that runs as a background screen while you work, with three feeds: trending searches, world news by location, and theme parks. A wireframe globe rotates, then automatically locks onto one trending search term at a time from 30 countries and types out a short dossier with location, signal strength, a one-line summary and a NASA night-lights satellite crop. A green dot-matrix clock and an operation timer sit in the corner. Like a mission-control or special-forces briefing display, or a retro CRT radar screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=DotGothic16&display=swap">
@@ -352,6 +355,9 @@ body.satv #recon,body.digest #recon{display:none}
 .head{transition:opacity .25s}body.satv .head,body.chan .head{opacity:0}
 #bars{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;background:linear-gradient(90deg,#bfbfbf 0 14.3%,#bfbf00 0 28.6%,#00bfbf 0 42.9%,#00bf00 0 57.1%,#bf00bf 0 71.4%,#bf0000 0 85.7%,#0000bf 0) top/100% 67% no-repeat,linear-gradient(90deg,#0000bf 0 14.3%,#131313 0 28.6%,#bf00bf 0 42.9%,#131313 0 57.1%,#00bfbf 0 71.4%,#131313 0 85.7%,#bfbfbf 0) 0 67%/100% 8% no-repeat,linear-gradient(90deg,#00214c 0 17.8%,#fff 0 35.7%,#32006a 0 53.5%,#131313 0 100%) 0 100%/100% 25% no-repeat;filter:saturate(.9) brightness(.82) blur(.6px)}
 #bars::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.25) 0 2px,transparent 2px 4px)}
+/* カラーバーの右下に小さく beeptaro の印（放送局のロゴのように。色はテーマに合わせる） */
+#bars svg{position:absolute;right:max(28px,3vw);bottom:max(24px,4vh);width:clamp(44px,4.4vw,72px);height:auto;fill:var(--ph);opacity:.85}
+#bars.cut svg{display:none}
 #bars.on{display:block;animation:vhs .38s steps(2,jump-none) 1}
 #bars.cut{background:repeating-linear-gradient(to bottom,rgba(var(--hir),.16) 0 1px,rgba(0,0,0,.55) 1px 3px,rgba(var(--hir),.08) 3px 7px);filter:none}
 #osd.mini{font-size:clamp(22px,2.2vw,32px);top:auto;bottom:clamp(170px,22vh,230px);left:28px;text-shadow:0 0 6px rgba(var(--phr),.8)}
@@ -445,7 +451,7 @@ body.brief #ticker{opacity:.5}
 :root.tickv #sub{bottom:calc(clamp(110px,15vh,160px) + 26px)}
 @media (prefers-reduced-motion:reduce){#ticker{overflow-x:auto}#ticker .trk{padding-left:120px}}
 </style>
-<div id="bars" aria-hidden="true"></div><div id="dim" aria-hidden="true"></div>
+<div id="bars" aria-hidden="true"><svg viewBox="90 133.9 300 212.2"><path d="M90 133.934H150L180 218.787H120ZM170 133.934H230L260 218.787H200ZM120 294.104H390V346.066H120Z"/><rect x="302.071" y="146.005" width="75.858" height="60.711" rx="20" fill="none" stroke="var(--ph)" stroke-width="24.142"/></svg></div><div id="dim" aria-hidden="true"></div>
 <div id="osd" aria-hidden="true"></div>
 <div id="tabs" role="navigation" aria-label="表示の切り替え"><div class="row feedt"><button data-feed="trends">SEARCH</button><button data-feed="news">NEWS</button></div><div class="row gen" id="genTabs" hidden></div></div>
 <canvas id="glitch" aria-hidden="true"></canvas>
